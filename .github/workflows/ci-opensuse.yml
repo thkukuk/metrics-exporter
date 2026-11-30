@@ -16,10 +16,10 @@ jobs:
         zypper --non-interactive in --no-recommends meson gcc libeconf-devel systemd-devel systemd libselinux-devel rpm-devel NetworkManager-devel docbook5-xsl-stylesheets
 
     - name: Setup meson
-      run: meson setup build -Db_sanitize=address,undefined
+      run: meson setup build -Db_sanitize=address,undefined --auto-features=enabled
 
     - name: Compile code
-      run: cd build && meson compile
+      run: meson compile -C build
 
     - name: Run tests
-      run: cd build && meson test
+      run: meson test -C build --print-errorlogs
