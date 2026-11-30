@@ -6,7 +6,8 @@ provides them via a `varlink` interface to
 [systemd-report](https://www.freedesktop.org/software/systemd/man/latest/systemd-report.html).
 
 It provides metrics about SELinux, the network using NetworkManager, the
-list of installed RPM packages and the batteries known to UPower.
+list of installed RPM packages, the batteries known to UPower, and btrfs
+snapshots managed by `snapper`.
 
 `metrics-exporter@.service` is started on demand by `metrics-exporter.socket`
 whenever a client connects to the Varlink socket. It is not meant to be
@@ -76,6 +77,9 @@ The following metric families are currently provided:
 | `org.openSUSE.Metrics.UPower.Battery.EnergyFull` | Per battery metric reporting the battery energy level in Wh when fully charged, keyed by the battery's native path. Only available if `metrics-exporter` was built with `upower-glib` support. |
 | `org.openSUSE.Metrics.UPower.Battery.EnergyDesign` | Per battery metric reporting the design energy level in Wh when fully charged, keyed by the battery's native path. Only available if `metrics-exporter` was built with `upower-glib` support. |
 | `org.openSUSE.Metrics.UPower.Battery.ChargeCycles` | Per battery metric reporting the number of charge cycles, keyed by the battery's native path. Only reported if the value is known. Only available if `metrics-exporter` was built with `upower-glib` support. |
+| `org.openSUSE.Metrics.Snapper.ConfigCount` | The number of configured `snapper` configs. |
+| `org.openSUSE.Metrics.Snapper.SnapshotCount` | Per `snapper` config metric reporting the number of snapshots, keyed by the config name. |
+| `org.openSUSE.Metrics.Snapper.Snapshot` | Per snapshot metric, keyed by the `snapper` config name, with the snapshot number as value and `description`, `type`, `date`, `user`, `cleanup`, `default`, `active`, `pre_number` and `used_space` fields. One metric object is reported per snapshot. |
 
 The SELinux metrics are only reported if SELinux support was compiled into
 `metrics-exporter`. It can be disabled or restricted via
@@ -96,6 +100,10 @@ The `org.openSUSE.Metrics.UPower.Battery.*` metrics can be disabled via
 `metrics-exporter.conf` (see [Configuration](#configuration) below). They
 are only reported if `metrics-exporter` was built with `upower-glib` support
 and a UPower daemon is running.
+
+The `org.openSUSE.Metrics.Snapper.*` metrics can be disabled via
+`metrics-exporter.conf` (see [Configuration](#configuration) below). They
+are only reported if the `snapper` command is installed and usable.
 
 ## Configuration
 
@@ -152,6 +160,7 @@ values are stripped.
 | `packages` | A boolean value which controls whether the `org.openSUSE.Metrics.Packages` metric listing the installed RPM packages is exported. The built-in default is `false`. |
 | `selinux` | A boolean value which controls whether the SELinux metrics are exported at all. The built-in default is `true`. |
 | `upower` | A boolean value which controls whether the `org.openSUSE.Metrics.UPower.Battery.*` metrics are exported. The built-in default is `true`. |
+| `snapper` | A boolean value which controls whether the `org.openSUSE.Metrics.Snapper.*` metrics are exported. The built-in default is `true`. |
 
 #### `[SELinux]`
 
@@ -169,10 +178,11 @@ values are stripped.
 verbose=true
 
 [Metrics]
-# Network, SELinux and UPower metrics are enabled per default
+# Network, SELinux, UPower and Snapper metrics are enabled per default
 network=true
 selinux=true
 upower=true
+snapper=true
 # Listing installed packages is disabled per default
 packages=false
 

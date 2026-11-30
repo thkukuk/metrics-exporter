@@ -86,7 +86,7 @@ metrics_exporter_c = ['src/metrics-exporter.c',
                       'src/varlink-io.systemd.Metrics.c',
                       'src/metrics-varlink.c', 'src/selinux-metrics.c',
                       'src/network-metrics.c', 'src/packages-metrics.c',
-                      'src/upower-metrics.c']
+                      'src/upower-metrics.c', 'src/snapper-metrics.c']
 
 executable('metrics-exporter',
            metrics_exporter_c,

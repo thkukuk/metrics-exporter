@@ -195,6 +195,18 @@
           </para>
         </listitem>
       </varlistentry>
+      <varlistentry>
+        <term><varname>snapper</varname></term>
+        <listitem>
+          <para>
+            A boolean value which controls whether the
+            <literal>org.openSUSE.Metrics.Snapper.*</literal> metrics, listing
+            the configured <command>snapper</command> configs and their
+            btrfs snapshots, are exported. The built-in default is
+            <option>true</option>.
+          </para>
+        </listitem>
+      </varlistentry>
     </variablelist>
   </refsect1>
 
@@ -227,10 +239,11 @@
 verbose=true
 
 [Metrics]
-# Network, SELinux and UPower metrics are enabled per default
+# Network, SELinux, UPower and Snapper metrics are enabled per default
 network=true
 selinux=true
 upower=true
+snapper=true
 # Listing installed packages is disabled per default
 packages=false
 

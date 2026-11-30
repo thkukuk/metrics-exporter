@@ -12,6 +12,7 @@ typedef struct config_t {
   bool selinux;
   bool selinux_booleans;
   bool upower;
+  bool snapper;
 } config_t;
 
 extern struct config_t *struct_config_free(config_t *cfg);
