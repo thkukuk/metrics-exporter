@@ -72,6 +72,16 @@
       </varlistentry>
 
       <varlistentry>
+        <term><option>--dump-config</option></term>
+        <listitem>
+          <para>
+            Read the configuration files, print the resulting merged
+            configuration to standard output and exit.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
         <term><option>-?</option></term>
         <term><option>--help</option></term>
         <listitem>

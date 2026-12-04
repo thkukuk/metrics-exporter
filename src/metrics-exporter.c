@@ -74,10 +74,27 @@ print_help(void)
 {
   log_msg(LOG_INFO, "metrics-exporter - Export additional metrics for systemd-report");
 
-  log_msg(LOG_INFO, "  -d,--debug     Debug mode, no reboot done");
-  log_msg(LOG_INFO, "  -v,--verbose   Verbose logging");
-  log_msg(LOG_INFO, "  -?, --help     Give this help list");
-  log_msg(LOG_INFO, "      --version  Print program version");
+  log_msg(LOG_INFO, "  -d,--debug        Debug mode, no reboot done");
+  log_msg(LOG_INFO, "  -v,--verbose      Verbose logging");
+  log_msg(LOG_INFO, "      --dump-config Print the merged configuration and exit");
+  log_msg(LOG_INFO, "  -?, --help        Give this help list");
+  log_msg(LOG_INFO, "      --version     Print program version");
+}
+
+static void
+dump_config(const struct config_t *cfg)
+{
+  printf("[Global]\n");
+  printf("debug=%s\n", cfg->debug ? "true" : "false");
+  printf("verbose=%s\n", cfg->verbose ? "true" : "false");
+  printf("\n[Metrics]\n");
+  printf("network=%s\n", cfg->network ? "true" : "false");
+  printf("packages=%s\n", cfg->packages ? "true" : "false");
+  printf("selinux=%s\n", cfg->selinux ? "true" : "false");
+  printf("upower=%s\n", cfg->upower ? "true" : "false");
+  printf("snapper=%s\n", cfg->snapper ? "true" : "false");
+  printf("\n[SELinux]\n");
+  printf("booleans=%s\n", cfg->selinux_booleans ? "true" : "false");
 }
 
 int
@@ -106,6 +123,8 @@ main(int argc, char **argv)
       exit(1);
     }
 
+  bool dump_config_requested = false;
+
   while (1)
     {
       int c;
@@ -114,6 +133,7 @@ main(int argc, char **argv)
         {
           {"debug", no_argument, NULL, 'd'},
           {"verbose", no_argument, NULL, 'v'},
+          {"dump-config", no_argument, NULL, '\254'},
           {"version", no_argument, NULL, '\255'},
           {"usage", no_argument, NULL, '?'},
           {"help", no_argument, NULL, 'h'},
@@ -137,6 +157,9 @@ main(int argc, char **argv)
         case 'v':
           cfg.verbose = true;
           break;
+        case '\254':
+          dump_config_requested = true;
+          break;
         case '\255':
           fprintf(stdout, "metrics-exporter (%s) %s\n", PACKAGE, VERSION);
           return 0;
@@ -144,6 +167,12 @@ main(int argc, char **argv)
           print_help();
           return 1;
         }
+    }
+
+  if (dump_config_requested)
+    {
+      dump_config(&cfg);
+      return 0;
     }
 
   argc -= optind;
