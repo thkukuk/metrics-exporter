@@ -85,16 +85,18 @@ static void
 dump_config(const struct config_t *cfg)
 {
   printf("[Global]\n");
-  printf("debug=%s\n", cfg->debug ? "true" : "false");
-  printf("verbose=%s\n", cfg->verbose ? "true" : "false");
+  printf("debug=%s\n", strbool(cfg->debug));
+  printf("verbose=%s\n", strbool(cfg->verbose));
   printf("\n[Metrics]\n");
-  printf("network=%s\n", cfg->network ? "true" : "false");
-  printf("packages=%s\n", cfg->packages ? "true" : "false");
-  printf("selinux=%s\n", cfg->selinux ? "true" : "false");
-  printf("upower=%s\n", cfg->upower ? "true" : "false");
-  printf("snapper=%s\n", cfg->snapper ? "true" : "false");
+  printf("network=%s\n", strbool(cfg->network));
+  printf("packages=%s\n", strbool(cfg->packages));
+  printf("selinux=%s\n", strbool(cfg->selinux));
+  printf("upower=%s\n", strbool(cfg->upower));
+  printf("snapper=%s\n", strbool(cfg->snapper));
   printf("\n[SELinux]\n");
-  printf("booleans=%s\n", cfg->selinux_booleans ? "true" : "false");
+  printf("booleans=%s\n", strbool(cfg->selinux_booleans));
+  printf("\n[Snapper]\n");
+  printf("cache=%s\n", strempty(cfg->snapper_cache));
 }
 
 int
@@ -109,7 +111,8 @@ main(int argc, char **argv)
     .selinux = true,
     .selinux_booleans = true,
     .upower = true,
-    .snapper = true};
+    .snapper = true,
+    .snapper_cache = NULL};
   econf_err error;
 
   int r;

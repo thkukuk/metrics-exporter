@@ -3,4 +3,4 @@
 #pragma once
 
 extern int snapper_metrics_describe(sd_varlink *link);
-extern int snapper_metrics_list(sd_varlink *link);
+extern int snapper_metrics_list(sd_varlink *link, const char *cache);

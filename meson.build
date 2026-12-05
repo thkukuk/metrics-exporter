@@ -74,7 +74,8 @@ if upower_glib.found()
   conf.set('WITH_UPOWER_GLIB', 1)
 endif
 
-libcommon_c = files('lib/log_msg.c', 'lib/exec_cmd.c', 'lib/read_config.c')
+libcommon_c = files('lib/log_msg.c', 'lib/exec_cmd.c', 'lib/read_config.c',
+                    'lib/import_file.c')
 libcommon = static_library(
   'common',
   libcommon_c,

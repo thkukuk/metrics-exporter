@@ -11,6 +11,7 @@
 #include "basics.h"
 #include "log_msg.h"
 #include "exec_cmd.h"
+#include "import_file.h"
 #include "metrics-varlink.h"
 #include "snapper-metrics.h"
 
@@ -205,18 +206,31 @@ snapper_metrics_describe(sd_varlink *link)
 }
 
 int
-snapper_metrics_list(sd_varlink *link)
+snapper_metrics_list(sd_varlink *link, const char *cache)
 {
   _cleanup_free_ char *output = NULL;
   _cleanup_(sd_json_variant_unrefp) sd_json_variant *top = NULL;
   int r;
 
-  r = exec_cmd(&output, "snapper", "snapper", "--jsonout", "list", "-a", NULL);
-  if (r != 0)
+  if (isempty(cache))
     {
-      log_msg(LOG_DEBUG, "exec_cmd(snapper --jsonout list -a) failed: %s",
-	      r < 0 ? strerror(-r) : "command returned non-zero exit code");
-      return 0; // snapper not installed or usable, nothing to report
+      r = exec_cmd(&output, "snapper", "snapper", "--jsonout", "list", "-a", NULL);
+      if (r != 0)
+	{
+	  log_msg(LOG_DEBUG, "exec_cmd(snapper --jsonout list -a) failed: %s",
+		  r < 0 ? strerror(-r) : "command returned non-zero exit code");
+	  return 0; // snapper not installed or usable, nothing to report
+	}
+    }
+  else
+    {
+      r = import_file(cache, &output);
+      if (r != 0)
+	{
+	  log_msg(LOG_ERR, "Importing snapper cache file failed: %s",
+		  strerror(-r));
+	  return 0; // couldn't read cache, nothing to report
+	}
     }
 
   r = sd_json_parse(output, 0, &top, NULL, NULL);

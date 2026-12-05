@@ -11,10 +11,21 @@
 config_t *
 struct_config_free(config_t _unused_(*cfg))
 {
-  // nothing to do yet, maybe later
+  cfg->snapper_cache = mfree(cfg->snapper_cache);
   return NULL;
 }
 
+static econf_err
+get_string_value(econf_file *key_file, const char *group, const char *key, char **result)
+{
+  econf_err error = econf_getStringValue(key_file, group, key, result);
+
+  if (error == ECONF_SUCCESS || error == ECONF_NOFILE ||
+      error == ECONF_NOGROUP || error == ECONF_NOKEY)
+    return ECONF_SUCCESS;
+
+  return error;
+}
 
 static econf_err
 get_bool_value(econf_file *key_file, const char *group, const char *key, bool *result)
@@ -82,6 +93,8 @@ read_config(const char *name, config_t *cfg)
   error = get_bool_value(key_file, "[Metrics]", "snapper", &(cfg->snapper));
   if (error)
     return error;
+
+  error = get_string_value(key_file, "[Snapper]", "cache", &(cfg->snapper_cache));
 
   return ECONF_SUCCESS;
 }

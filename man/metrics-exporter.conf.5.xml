@@ -123,6 +123,14 @@
           </para>
         </listitem>
       </varlistentry>
+      <varlistentry>
+        <term><literal>[Snapper]</literal></term>
+        <listitem>
+          <para>
+            Options specific to the <command>snapper</command> metrics.
+          </para>
+        </listitem>
+      </varlistentry>
     </variablelist>
   </refsect1>
 
@@ -230,6 +238,29 @@
   </refsect1>
 
   <refsect1>
+    <title>Options in section [Snapper]</title>
+    <variablelist>
+      <varlistentry>
+        <term><varname>cache</varname></term>
+        <listitem>
+          <para>
+            Path to a file containing the cached JSON output of
+            <command>snapper --jsonout list -a</command>. If this option is
+            set, the content of this file is used instead of calling
+            <command>snapper</command> directly to determine the configured
+            <command>snapper</command> configs and their btrfs snapshots.
+            Depending on the hardware, number of snapshots and size can the
+	    <command>snapper list -a</command> command take a very long time
+	    to run, far longer than is acceptable.
+            Pointing this option at a file that is refreshed independently
+	    (for example by a periodic timer) program aborts due to timeouts.
+          </para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
     <title>Example</title>
     <example>
       <title>/etc/metrics-exporter/metrics-exporter.conf</title>
@@ -250,6 +281,10 @@ packages=false
 [SELinux]
 # Do not report the individual SELinux policy booleans
 booleans=false
+
+[Snapper]
+# Use a periodically refreshed cache instead of calling snapper directly
+cache=/var/cache/metrics-exporter/snapper-list.json
       </programlisting>
     </example>
   </refsect1>
