@@ -215,6 +215,17 @@
           </para>
         </listitem>
       </varlistentry>
+      <varlistentry>
+        <term><varname>btrfs</varname></term>
+        <listitem>
+          <para>
+            A boolean value which controls whether the
+            <literal>org.openSUSE.Metrics.Btrfs.*</literal> metrics,
+            reporting per-filesystem and per-device Btrfs statistics, are
+            exported. The built-in default is <option>true</option>.
+          </para>
+        </listitem>
+      </varlistentry>
     </variablelist>
   </refsect1>
 
@@ -270,11 +281,12 @@
 verbose=true
 
 [Metrics]
-# Network, SELinux, UPower and Snapper metrics are enabled per default
+# Network, SELinux, UPower, Snapper and Btrfs metrics are enabled per default
 network=true
 selinux=true
 upower=true
 snapper=true
+btrfs=true
 # Listing installed packages is disabled per default
 packages=false
 

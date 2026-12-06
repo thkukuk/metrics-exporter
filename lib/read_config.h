@@ -14,6 +14,7 @@ typedef struct config_t {
   bool upower;
   bool snapper;
   char *snapper_cache;
+  bool btrfs;
 } config_t;
 
 extern struct config_t *struct_config_free(config_t *cfg);

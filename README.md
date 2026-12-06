@@ -6,8 +6,9 @@ provides them via a `varlink` interface to
 [systemd-report](https://www.freedesktop.org/software/systemd/man/latest/systemd-report.html).
 
 It provides metrics about SELinux, the network using NetworkManager, the
-list of installed RPM packages, the batteries known to UPower, and btrfs
-snapshots managed by `snapper`.
+list of installed RPM packages, the batteries known to UPower, btrfs
+snapshots managed by `snapper`, and btrfs filesystem, allocation and device
+statistics.
 
 `metrics-exporter@.service` is started on demand by `metrics-exporter.socket`
 whenever a client connects to the Varlink socket. It is not meant to be
@@ -80,6 +81,21 @@ The following metric families are currently provided:
 | `org.openSUSE.Metrics.Snapper.ConfigCount` | The number of configured `snapper` configs. |
 | `org.openSUSE.Metrics.Snapper.SnapshotCount` | Per `snapper` config metric reporting the number of snapshots, keyed by the config name. |
 | `org.openSUSE.Metrics.Snapper.Snapshot` | Per snapshot metric, keyed by the `snapper` config name, with the snapshot number as value and `description`, `type`, `date`, `user`, `cleanup`, `default`, `active`, `pre_number` and `used_space` fields. One metric object is reported per snapshot. |
+| `org.openSUSE.Metrics.Btrfs.Filesystem.Count` | The number of Btrfs filesystems found. |
+| `org.openSUSE.Metrics.Btrfs.Filesystem.Label` | Per filesystem metric reporting the Btrfs filesystem label, keyed by the filesystem UUID. |
+| `org.openSUSE.Metrics.Btrfs.Filesystem.GlobalReserveSize` | Per filesystem metric reporting the size of the global block reserve, in bytes, keyed by the filesystem UUID. |
+| `org.openSUSE.Metrics.Btrfs.Filesystem.CommitsTotal` | Per filesystem metric reporting the total number of transaction commits, keyed by the filesystem UUID. |
+| `org.openSUSE.Metrics.Btrfs.Filesystem.LastCommitSeconds` | Per filesystem metric reporting the duration of the most recent transaction commit, in seconds, keyed by the filesystem UUID. |
+| `org.openSUSE.Metrics.Btrfs.Filesystem.MaxCommitSeconds` | Per filesystem metric reporting the duration of the slowest transaction commit, in seconds, keyed by the filesystem UUID. |
+| `org.openSUSE.Metrics.Btrfs.Filesystem.CommitSecondsTotal` | Per filesystem metric reporting the sum of the duration of all transaction commits, in seconds, keyed by the filesystem UUID. |
+| `org.openSUSE.Metrics.Btrfs.Allocation.ReservedBytes` | Per filesystem metric reporting the space reserved for a block group type, in bytes, keyed by the filesystem UUID, with a `block_group_type` (`data`, `metadata` or `system`) field. |
+| `org.openSUSE.Metrics.Btrfs.Allocation.UsedBytes` | Per filesystem metric reporting used space, in bytes, keyed by the filesystem UUID, with `block_group_type` and `mode` (for example `single`, `dup`, `raid1`) fields. |
+| `org.openSUSE.Metrics.Btrfs.Allocation.SizeBytes` | Per filesystem metric reporting allocated space, in bytes, keyed by the filesystem UUID, with `block_group_type` and `mode` fields. |
+| `org.openSUSE.Metrics.Btrfs.Allocation.Ratio` | Per filesystem metric reporting the data allocation ratio, keyed by the filesystem UUID, with `block_group_type` and `mode` fields. |
+| `org.openSUSE.Metrics.Btrfs.Device.SizeBytes` | Per device metric reporting the size of a device that is part of a filesystem, in bytes, keyed by the device name, with a `uuid` field (the filesystem UUID) and, if known, a `btrfs_dev_uuid` field. |
+| `org.openSUSE.Metrics.Btrfs.Device.UnusedBytes` | Per device metric reporting the unused space on a device, in bytes, keyed by the device name, with `uuid` and (if known) `btrfs_dev_uuid` fields. Only reported if device statistics are available via ioctl. |
+| `org.openSUSE.Metrics.Btrfs.Device.ErrorsTotal` | Per device metric reporting the number of errors of a given type, keyed by the device name, with `uuid`, (if known) `btrfs_dev_uuid` and `type` (`write`, `read`, `flush`, `corruption` or `generation`) fields. Only reported if device statistics are available via ioctl. |
+| `org.openSUSE.Metrics.Btrfs.Quota` | Per filesystem metric reporting whether qgroup based quotas are enabled (`yes` or `no`), keyed by the filesystem UUID. If enabled, `mode` (for example `qgroup (full accounting)`), `inconsistent`, `override_limits`, `drop_subtree_threshold`, `total_count` and `level_0_count` fields report the qgroup accounting mode, whether a rescan is needed, whether quota limits are overridden, the subtree drop threshold, and the total and level 0 qgroup counts, equivalent to `btrfs quota status`. |
 
 The SELinux metrics are only reported if SELinux support was compiled into
 `metrics-exporter`. It can be disabled or restricted via
@@ -104,6 +120,10 @@ and a UPower daemon is running.
 The `org.openSUSE.Metrics.Snapper.*` metrics can be disabled via
 `metrics-exporter.conf` (see [Configuration](#configuration) below). They
 are only reported if the `snapper` command is installed and usable.
+
+The `org.openSUSE.Metrics.Btrfs.*` metrics can be disabled via
+`metrics-exporter.conf` (see [Configuration](#configuration) below). They
+are only reported for filesystems found below `/sys/fs/btrfs/`.
 
 ## Configuration
 
@@ -161,6 +181,7 @@ values are stripped.
 | `selinux` | A boolean value which controls whether the SELinux metrics are exported at all. The built-in default is `true`. |
 | `upower` | A boolean value which controls whether the `org.openSUSE.Metrics.UPower.Battery.*` metrics are exported. The built-in default is `true`. |
 | `snapper` | A boolean value which controls whether the `org.openSUSE.Metrics.Snapper.*` metrics are exported. The built-in default is `true`. |
+| `btrfs` | A boolean value which controls whether the `org.openSUSE.Metrics.Btrfs.*` metrics are exported. The built-in default is `true`. |
 
 #### `[SELinux]`
 
@@ -178,11 +199,12 @@ values are stripped.
 verbose=true
 
 [Metrics]
-# Network, SELinux, UPower and Snapper metrics are enabled per default
+# Network, SELinux, UPower, Snapper and Btrfs metrics are enabled per default
 network=true
 selinux=true
 upower=true
 snapper=true
+btrfs=true
 # Listing installed packages is disabled per default
 packages=false
 

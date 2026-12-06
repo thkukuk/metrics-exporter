@@ -95,6 +95,12 @@ read_config(const char *name, config_t *cfg)
     return error;
 
   error = get_string_value(key_file, "[Snapper]", "cache", &(cfg->snapper_cache));
+  if (error)
+    return error;
+
+  error = get_bool_value(key_file, "[Metrics]", "btrfs", &(cfg->btrfs));
+  if (error)
+    return error;
 
   return ECONF_SUCCESS;
 }

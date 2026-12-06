@@ -93,6 +93,7 @@ dump_config(const struct config_t *cfg)
   printf("selinux=%s\n", strbool(cfg->selinux));
   printf("upower=%s\n", strbool(cfg->upower));
   printf("snapper=%s\n", strbool(cfg->snapper));
+  printf("btrfs=%s\n", strbool(cfg->btrfs));
   printf("\n[SELinux]\n");
   printf("booleans=%s\n", strbool(cfg->selinux_booleans));
   printf("\n[Snapper]\n");
@@ -112,7 +113,8 @@ main(int argc, char **argv)
     .selinux_booleans = true,
     .upower = true,
     .snapper = true,
-    .snapper_cache = NULL};
+    .snapper_cache = NULL,
+    .btrfs = true};
   econf_err error;
 
   int r;
