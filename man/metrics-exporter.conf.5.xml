@@ -268,6 +268,20 @@
           </para>
         </listitem>
       </varlistentry>
+      <varlistentry>
+        <term><varname>disk_usage</varname></term>
+        <listitem>
+          <para>
+            A boolean value which controls whether the
+            <command>used_space</command> field of the
+            <literal>org.openSUSE.Metrics.Snapper.Snapshot</literal> metric
+            is collected. This option is disabled by default, since
+	    calculating the used space of a snapshot can be very
+            time consuming. This option has no effect if
+	    <varname>cache</varname> is set.
+          </para>
+        </listitem>
+      </varlistentry>
     </variablelist>
   </refsect1>
 
@@ -297,6 +311,9 @@ booleans=false
 [Snapper]
 # Use a periodically refreshed cache instead of calling snapper directly
 cache=/var/cache/metrics-exporter/snapper-list.json
+# Collecting the used space of snapshots is disabled per default, as it
+# can be very expensive
+disk_usage=false
       </programlisting>
     </example>
   </refsect1>

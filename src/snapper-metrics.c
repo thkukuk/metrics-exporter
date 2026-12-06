@@ -206,7 +206,7 @@ snapper_metrics_describe(sd_varlink *link)
 }
 
 int
-snapper_metrics_list(sd_varlink *link, const char *cache)
+snapper_metrics_list(sd_varlink *link, const char *cache, bool disk_usage)
 {
   _cleanup_free_ char *output = NULL;
   _cleanup_(sd_json_variant_unrefp) sd_json_variant *top = NULL;
@@ -214,7 +214,11 @@ snapper_metrics_list(sd_varlink *link, const char *cache)
 
   if (isempty(cache))
     {
-      r = exec_cmd(&output, "snapper", "snapper", "--jsonout", "list", "-a", NULL);
+      if (disk_usage)
+	r = exec_cmd(&output, "snapper", "snapper", "--jsonout", "list", "-a", NULL);
+      else
+	r = exec_cmd(&output, "snapper", "snapper", "--jsonout", "list", "-a",
+		    "--disable-used-space", NULL);
       if (r != 0)
 	{
 	  log_msg(LOG_DEBUG, "exec_cmd(snapper --jsonout list -a) failed: %s",

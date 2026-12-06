@@ -259,7 +259,7 @@ vl_method_metrics_list(sd_varlink *link, sd_json_variant *parameters,
 
   if (cfg->snapper)
     {
-      r = snapper_metrics_list(link, cfg->snapper_cache);
+      r = snapper_metrics_list(link, cfg->snapper_cache, cfg->snapper_disk_usage);
       if (r < 0)
 	return r;
     }

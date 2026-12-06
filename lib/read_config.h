@@ -14,6 +14,7 @@ typedef struct config_t {
   bool upower;
   bool snapper;
   char *snapper_cache;
+  bool snapper_disk_usage;
   bool btrfs;
 } config_t;
 

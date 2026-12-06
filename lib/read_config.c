@@ -98,6 +98,10 @@ read_config(const char *name, config_t *cfg)
   if (error)
     return error;
 
+  error = get_bool_value(key_file, "[Snapper]", "disk_usage", &(cfg->snapper_disk_usage));
+  if (error)
+    return error;
+
   error = get_bool_value(key_file, "[Metrics]", "btrfs", &(cfg->btrfs));
   if (error)
     return error;

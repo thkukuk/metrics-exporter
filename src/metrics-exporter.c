@@ -98,6 +98,7 @@ dump_config(const struct config_t *cfg)
   printf("booleans=%s\n", strbool(cfg->selinux_booleans));
   printf("\n[Snapper]\n");
   printf("cache=%s\n", strempty(cfg->snapper_cache));
+  printf("disk_usage=%s\n", strbool(cfg->snapper_disk_usage));
 }
 
 int
@@ -114,6 +115,7 @@ main(int argc, char **argv)
     .upower = true,
     .snapper = true,
     .snapper_cache = NULL,
+    .snapper_disk_usage = false,
     .btrfs = true};
   econf_err error;
 

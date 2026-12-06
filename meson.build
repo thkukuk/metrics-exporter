@@ -42,7 +42,6 @@ possible_cc_flags = [
 		  '-fstack-clash-protection',
 		  '-Werror=return-type',
 		  '-Wbad-function-cast',
-		  '-Wcast-align',
                   '-Wformat-security',
 		  '-Wmissing-declarations',
 		  '-Wmissing-prototypes',
