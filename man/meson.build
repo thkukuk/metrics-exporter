@@ -28,4 +28,10 @@ custom_target('metrics-exporter.conf.5',
               command : xslt_cmd + [custom_man_xsl, '@INPUT@'],
               install : want_man,
               install_dir : mandir5)
+custom_target('sndu.1',
+              input : 'sndu.1.xml',
+              output : 'sndu.1',
+              command : xslt_cmd + [custom_man_xsl, '@INPUT@'],
+              install : want_man,
+              install_dir : mandir1)
 endif

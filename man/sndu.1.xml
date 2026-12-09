@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<refentry xmlns="http://docbook.org/ns/docbook" version="5.0" xml:id="sndu">
+  <refmeta>
+    <refentrytitle>sndu</refentrytitle>
+    <manvolnum>1</manvolnum>
+    <refmiscinfo class="source">metrics-exporter %version%</refmiscinfo>
+    <refmiscinfo class="manual">metrics-exporter</refmiscinfo>
+  </refmeta>
+
+  <refnamediv>
+    <refname>sndu</refname>
+    <refpurpose>print snapper snapshot disk usage per configuration</refpurpose>
+  </refnamediv>
+
+  <refsynopsisdiv>
+    <cmdsynopsis>
+      <command>sndu</command>
+      <arg choice="opt" rep="repeat">OPTIONS</arg>
+      <arg choice="opt" rep="repeat">CONFIG</arg>
+    </cmdsynopsis>
+  </refsynopsisdiv>
+
+  <refsect1>
+    <title>Description</title>
+    <para>
+      <command>sndu</command> prints, for every
+      <citerefentry><refentrytitle>snapper</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+      configuration, the number and exclusively used disk space of each of
+      its snapshots.
+    </para>
+    <para>
+      If one or more <replaceable>CONFIG</replaceable> arguments are given
+      on the command line, only those snapper configurations are processed.
+      Otherwise, every configuration listed in the
+      <literal>SNAPPER_CONFIGS</literal> variable of
+      <filename>/etc/sysconfig/snapper</filename> is processed.
+    </para>
+    <para>
+      <command>sndu</command> only reads btrfs metadata; it never modifies a
+      snapshot or subvolume. Reading qgroup/quota data and FIEMAP information
+      typically requires root privileges.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Options</title>
+    <variablelist>
+      <varlistentry>
+        <term><option>-a</option></term>
+        <term><option>--auto</option></term>
+        <listitem>
+          <para>
+            Rescan the qgroup accounting if the inconsistent flag is set for
+            a subvolume, otherwise use the existing qgroup values. This is
+            the default mode.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><option>-q</option></term>
+        <term><option>--qgroup</option></term>
+        <listitem>
+          <para>
+            Use the existing qgroup values, whether they are consistent or
+            not.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><option>-r</option></term>
+        <term><option>--rescan</option></term>
+        <listitem>
+          <para>
+            Unconditionally rescan the qgroup accounting before reading the
+            qgroup values.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><option>-d</option></term>
+        <term><option>--du</option></term>
+        <listitem>
+          <para>
+            Ignore qgroups and calculate the exclusively used disk space
+            directly, using FIEMAP information.
+          </para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><option>-n</option></term>
+        <term><option>--none</option></term>
+        <listitem>
+          <para>Don't read the exclusively used disk space at all.</para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><option>-h</option></term>
+        <term><option>--help</option></term>
+        <listitem>
+          <para>Print the help text and exit.</para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><option>--version</option></term>
+        <listitem>
+          <para>Print program version and exit.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>Output</title>
+    <para>
+      For every processed configuration, <command>sndu</command> prints the
+      configuration name and its subvolume, followed by one line per
+      snapshot with its number, type, pre-snapshot number (if any), date,
+      user, exclusively used disk space, cleanup algorithm, description and
+      userdata.
+    </para>
+    <para>
+      The snapshot number is suffixed with <literal>+</literal> if the
+      snapshot is the default snapshot, <literal>*</literal> if it is the
+      currently active snapshot, or <literal>-</literal> if it is both.
+    </para>
+    <para>
+      If qgroup accounting is enabled for a configuration, whether it is
+      currently <literal>consistent</literal> or
+      <literal>inconsistent</literal> is printed as well.
+    </para>
+  </refsect1>
+
+  <refsect1>
+    <title>Files</title>
+    <variablelist>
+      <varlistentry>
+        <term><filename>/etc/sysconfig/snapper</filename></term>
+        <listitem>
+          <para>
+            Lists, in the <literal>SNAPPER_CONFIGS</literal> variable, the
+            snapper configurations processed when no
+            <replaceable>CONFIG</replaceable> is given on the command line.
+          </para>
+        </listitem>
+      </varlistentry>
+      <varlistentry>
+        <term><filename>/etc/snapper/configs/</filename></term>
+        <listitem>
+          <para>Directory holding the snapper configuration files.</para>
+        </listitem>
+      </varlistentry>
+    </variablelist>
+  </refsect1>
+
+  <refsect1>
+    <title>See Also</title>
+    <para>
+      <citerefentry><refentrytitle>snapper</refentrytitle><manvolnum>8</manvolnum></citerefentry>
+    </para>
+  </refsect1>
+</refentry>
