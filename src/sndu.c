@@ -207,8 +207,9 @@ help(void)
   usage(stdout);
   fprintf(stdout,
 	  "\n"
-	  "Print, for every snapper configuration, the number and exclusively\n"
-	  "used disk space of each of its snapshots.\n"
+	  "List, for every snapper configuration, all information about\n"
+	  "the snapshots. Provides different ways to calculate the used\n"
+	  "disk usage of a snapshot.\n"
 	  "\n"
 	  "If no config is given on the command line, every configuration specified\n"
 	  "in " SYSCONFIG_FILE " is processed.\n"

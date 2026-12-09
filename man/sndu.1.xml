@@ -25,8 +25,8 @@
     <para>
       <command>sndu</command> prints, for every
       <citerefentry><refentrytitle>snapper</refentrytitle><manvolnum>8</manvolnum></citerefentry>
-      configuration, the number and exclusively used disk space of each of
-      its snapshots.
+      configuration, all information about the snapshots. It provides 
+      different ways to calculate the used disk space of each snapshot.
     </para>
     <para>
       If one or more <replaceable>CONFIG</replaceable> arguments are given
