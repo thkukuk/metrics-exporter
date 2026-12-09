@@ -2,7 +2,7 @@
 
 #pragma once
 
-#include <stdbool.h>
+#include "snapshot_data.h"
 
 extern int snapper_metrics_describe(sd_varlink *link);
-extern int snapper_metrics_list(sd_varlink *link, const char *cache, bool disk_usage);
+extern int snapper_metrics_list(sd_varlink *link, enum mode disk_usage);

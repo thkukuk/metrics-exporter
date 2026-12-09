@@ -158,14 +158,6 @@ read_file_u64(const char *path)
   return strtoull(buf, NULL, 10);
 }
 
-static inline void
-closedirp(DIR **dp)
-{
-  if (*dp)
-    closedir(*dp);
-  *dp = NULL;
-}
-
 /* Lists directory entries (excluding "." and "..") into names[][]. Returns
  * the number of entries found, capped at max. */
 static size_t

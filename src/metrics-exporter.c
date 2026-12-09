@@ -81,6 +81,28 @@ print_help(void)
   log_msg(LOG_INFO, "      --version     Print program version");
 }
 
+static const char *
+snapper_mode_to_str(enum mode mode)
+{
+  switch (mode)
+    {
+    case MODE_NONE:
+      return "none";
+    case MODE_AUTO:
+      return "auto";
+    case MODE_QGROUP_PURE:
+      return "qgroup_pure";
+    case MODE_QGROUP_RESCAN:
+      return "qgroup_rescan";
+    case MODE_QGROUP_AUTO:
+      return "qgroup_auto";
+    case MODE_DU:
+      return "du";
+    default:
+      return "<ERROR: unknown>";
+    }
+}
+
 static void
 dump_config(const struct config_t *cfg)
 {
@@ -97,8 +119,7 @@ dump_config(const struct config_t *cfg)
   printf("\n[SELinux]\n");
   printf("booleans=%s\n", strbool(cfg->selinux_booleans));
   printf("\n[Snapper]\n");
-  printf("cache=%s\n", strempty(cfg->snapper_cache));
-  printf("disk_usage=%s\n", strbool(cfg->snapper_disk_usage));
+  printf("disk_usage=%s\n", snapper_mode_to_str(cfg->snapper_disk_usage));
 }
 
 int
@@ -114,8 +135,7 @@ main(int argc, char **argv)
     .selinux_booleans = true,
     .upower = true,
     .snapper = true,
-    .snapper_cache = NULL,
-    .snapper_disk_usage = false,
+    .snapper_disk_usage = MODE_AUTO,
     .btrfs = true};
   econf_err error;
 

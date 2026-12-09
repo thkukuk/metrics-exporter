@@ -3,6 +3,7 @@
 #include <pwd.h>
 #include <ctype.h>
 #include <errno.h>
+#include <string.h>
 #include <libeconf.h>
 
 #include "basics.h"
@@ -11,7 +12,6 @@
 config_t *
 struct_config_free(config_t _unused_(*cfg))
 {
-  cfg->snapper_cache = mfree(cfg->snapper_cache);
   return NULL;
 }
 
@@ -38,6 +38,36 @@ get_bool_value(econf_file *key_file, const char *group, const char *key, bool *r
     return ECONF_SUCCESS;
 
   return error;
+}
+
+static econf_err
+get_mode_value(econf_file *key_file, const char *group, const char *key, enum mode *result)
+{
+  _cleanup_free_ char *value = NULL;
+  econf_err error = get_string_value(key_file, group, key, &value);
+
+  if (error != ECONF_SUCCESS)
+    return error;
+
+  if (isempty(value))
+    return ECONF_SUCCESS;
+
+  if (streq(value, "auto"))
+    *result = MODE_AUTO;
+  else if (streq(value, "qgroup_pure"))
+    *result = MODE_QGROUP_PURE;
+  else if (streq(value, "qgroup_rescan"))
+    *result = MODE_QGROUP_RESCAN;
+  else if (streq(value, "qgroup_auto"))
+    *result = MODE_QGROUP_AUTO;
+  else if (streq(value, "du"))
+    *result = MODE_DU;
+  else if (streq(value, "none"))
+    *result = MODE_NONE;
+  else
+    return ECONF_VALUE_CONVERSION_ERROR;
+
+  return ECONF_SUCCESS;
 }
 
 
@@ -94,11 +124,7 @@ read_config(const char *name, config_t *cfg)
   if (error)
     return error;
 
-  error = get_string_value(key_file, "[Snapper]", "cache", &(cfg->snapper_cache));
-  if (error)
-    return error;
-
-  error = get_bool_value(key_file, "[Snapper]", "disk_usage", &(cfg->snapper_disk_usage));
+  error = get_mode_value(key_file, "[Snapper]", "disk_usage", &(cfg->snapper_disk_usage));
   if (error)
     return error;
 

@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <stdbool.h>
+#include <dirent.h>
 
 #define _unused_ __attribute__((unused))
 #define _pure_ __attribute__((__pure__))
@@ -50,15 +51,17 @@ static inline void fclosep(FILE **f) {
   *f = NULL;
 }
 
+static inline void closedirp(DIR **p) {
+  if (*p)
+    closedir(*p);
+  *p = NULL;
+}
+
 #define _cleanup_(x) __attribute__((__cleanup__(x)))
 #define _cleanup_close_ _cleanup_(closep)
 #define _cleanup_fclose_ _cleanup_(fclosep)
 #define _cleanup_free_ _cleanup_(freep)
-
-
-/* from string-util-fundamental.h */
-
-#define WHITESPACE          " \t\n\r"
+#define _cleanup_closedir_ _cleanup_(closedirp)
 
 #define streq(a,b) (strcmp((a),(b)) == 0)
 #define strneq(a, b, n) (strncmp((a), (b), (n)) == 0)

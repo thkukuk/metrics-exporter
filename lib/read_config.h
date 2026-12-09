@@ -4,6 +4,8 @@
 
 #include <libeconf.h>
 
+#include "snapshot_data.h"
+
 typedef struct config_t {
   bool debug;
   bool verbose;
@@ -13,8 +15,7 @@ typedef struct config_t {
   bool selinux_booleans;
   bool upower;
   bool snapper;
-  char *snapper_cache;
-  bool snapper_disk_usage;
+  enum mode snapper_disk_usage;
   bool btrfs;
 } config_t;
 

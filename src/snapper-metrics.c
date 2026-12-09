@@ -3,125 +3,167 @@
 #include "config.h"
 
 #include <errno.h>
+#include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
+#include <libeconf.h>
 #include <systemd/sd-json.h>
 #include <systemd/sd-varlink.h>
 
 #include "basics.h"
 #include "log_msg.h"
-#include "exec_cmd.h"
-#include "import_file.h"
+#include "snapshot_data.h"
 #include "metrics-varlink.h"
 #include "snapper-metrics.h"
 
+#define SYSCONFIG_FILE "/etc/sysconfig/snapper"
+
+typedef struct SnapperConfigs {
+  char *configs_str;			/* owned raw SNAPPER_CONFIGS value; config
+					   names in list[] point into this buffer */
+  struct snapshot_config **list;	/* owned array of owned snapshot_config pointers */
+  size_t count;
+} SnapperConfigs;
+
+static void
+snapper_configs_free(SnapperConfigs *scs)
+{
+  for (size_t i = 0; i < scs->count; i++)
+    snapshot_config_freep(&scs->list[i]);
+
+  scs->list = mfree(scs->list);
+  scs->configs_str = mfree(scs->configs_str);
+  scs->count = 0;
+}
+
+/* Read the list of configured snapper configs from SYSCONFIG_FILE and
+   loads each of them via libsndu. */
+static int
+load_snapper_configs(enum mode mode, SnapperConfigs *ret)
+{
+  _cleanup_(econf_freeFilep) econf_file *key_file = NULL;
+  econf_err error;
+  char *saveptr = NULL;
+  char *config_name;
+
+  error = econf_readFile(&key_file, SYSCONFIG_FILE, "=", "#");
+  if (error != ECONF_SUCCESS)
+    {
+      log_msg(LOG_DEBUG, "Reading %s failed: %s", SYSCONFIG_FILE,
+	      econf_errString(error));
+      return 0; // no snapper configs found, nothing to report
+    }
+
+  error = econf_getStringValue(key_file, NULL, "SNAPPER_CONFIGS", &ret->configs_str);
+  if (error != ECONF_SUCCESS)
+    {
+      log_msg(LOG_DEBUG, "Reading SNAPPER_CONFIGS from %s failed: %s",
+	      SYSCONFIG_FILE, econf_errString(error));
+      return 0;
+    }
+
+  config_name = strtok_r(ret->configs_str, " \t\n", &saveptr);
+  while (config_name != NULL)
+    {
+      _cleanup_free_ char *errmsg = NULL;
+      struct snapshot_config *sc = NULL;
+      struct snapshot_config **tmp;
+      int r;
+
+      r = snapshot_config(config_name, mode, &sc, &errmsg);
+      if (r < 0)
+	{
+	  log_msg(LOG_DEBUG, "snapshot_config(%s) failed: %s", config_name,
+		  errmsg ? errmsg : strerror(-r));
+	  config_name = strtok_r(NULL, " \t\n", &saveptr);
+	  continue;
+	}
+
+      tmp = reallocarray(ret->list, ret->count + 1, sizeof(struct snapshot_config *));
+      if (tmp == NULL)
+	{
+	  snapshot_config_freep(&sc);
+	  return -ENOMEM;
+	}
+      ret->list = tmp;
+      ret->list[ret->count++] = sc;
+
+      config_name = strtok_r(NULL, " \t\n", &saveptr);
+    }
+
+  return 0;
+}
+
 static int
 metric_build_send_snapshot(const MetricFamily *mf, sd_varlink *link,
-			   const char *config, sd_json_variant *snapshot)
+			   const struct snapshot_config *sc,
+			   const struct snapshot_info *s)
 {
   _cleanup_(sd_json_variant_unrefp) sd_json_variant *fields = NULL;
-  sd_json_variant *v;
-  const char *description = "";
-  const char *type = "";
-  const char *date = "";
-  const char *user = "";
-  const char *cleanup = "";
-  uint64_t number = 0;
-  int is_default = 0;
-  int active = 0;
+  bool is_default = sc->default_num > 0 && sc->default_num == s->num;
+  bool is_active = sc->active_num > 0 && sc->active_num == s->num;
   int r;
 
-  v = sd_json_variant_by_key(snapshot, "number");
-  if (v)
-    number = sd_json_variant_unsigned(v);
-
-  v = sd_json_variant_by_key(snapshot, "description");
-  if (v && sd_json_variant_is_string(v))
-    description = sd_json_variant_string(v);
-
-  v = sd_json_variant_by_key(snapshot, "type");
-  if (v && sd_json_variant_is_string(v))
-    type = sd_json_variant_string(v);
-
-  v = sd_json_variant_by_key(snapshot, "date");
-  if (v && sd_json_variant_is_string(v))
-    date = sd_json_variant_string(v);
-
-  v = sd_json_variant_by_key(snapshot, "user");
-  if (v && sd_json_variant_is_string(v))
-    user = sd_json_variant_string(v);
-
-  v = sd_json_variant_by_key(snapshot, "cleanup");
-  if (v && sd_json_variant_is_string(v))
-    cleanup = sd_json_variant_string(v);
-
-  v = sd_json_variant_by_key(snapshot, "default");
-  if (v)
-    is_default = sd_json_variant_boolean(v);
-
-  v = sd_json_variant_by_key(snapshot, "active");
-  if (v)
-    active = sd_json_variant_boolean(v);
-
   r = sd_json_buildo(&fields,
-		     SD_JSON_BUILD_PAIR_STRING("description", description),
-		     SD_JSON_BUILD_PAIR_STRING("type", type),
-		     SD_JSON_BUILD_PAIR_CONDITION(!isempty(date), "date",
-						  SD_JSON_BUILD_STRING(date)),
-		     SD_JSON_BUILD_PAIR_STRING("user", user),
-		     SD_JSON_BUILD_PAIR_CONDITION(!isempty(cleanup), "cleanup",
-						  SD_JSON_BUILD_STRING(cleanup)),
+		     SD_JSON_BUILD_PAIR_STRING("description", strempty(s->description)),
+		     SD_JSON_BUILD_PAIR_STRING("type", strempty(s->type)),
+		     SD_JSON_BUILD_PAIR_CONDITION(!isempty(s->date), "date",
+						  SD_JSON_BUILD_STRING(strempty(s->date))),
+		     SD_JSON_BUILD_PAIR_STRING("user", strempty(s->user)),
+		     SD_JSON_BUILD_PAIR_CONDITION(!isempty(s->cleanup), "cleanup",
+						  SD_JSON_BUILD_STRING(strempty(s->cleanup))),
 		     SD_JSON_BUILD_PAIR_BOOLEAN("default", is_default),
-		     SD_JSON_BUILD_PAIR_BOOLEAN("active", active));
+		     SD_JSON_BUILD_PAIR_BOOLEAN("active", is_active));
   if (r < 0)
     return r;
 
-  v = sd_json_variant_by_key(snapshot, "pre-number");
-  if (v && !sd_json_variant_is_null(v))
+  if (s->pre_num > 0)
     {
-      r = sd_json_variant_set_field_unsigned(&fields, "pre_number",
-					     sd_json_variant_unsigned(v));
+      r = sd_json_variant_set_field_unsigned(&fields, "pre_number", s->pre_num);
       if (r < 0)
 	return r;
     }
 
-  v = sd_json_variant_by_key(snapshot, "used-space");
-  if (v && !sd_json_variant_is_null(v))
+  if (sc->quota_enabled)
     {
-      r = sd_json_variant_set_field_unsigned(&fields, "used_space",
-					     sd_json_variant_unsigned(v));
+      r = sd_json_variant_set_field_boolean(&fields, "qgroup_inconsistent", sc->qgroup_inconsistent);
       if (r < 0)
 	return r;
     }
 
-  return metric_build_send_unsigned(mf, link, config, number, fields);
+  /* exclusive size can be zero, but refrenced size should never be if
+     size data is available */
+  if (s->referenced > 0)
+    {
+      r = sd_json_variant_set_field_unsigned(&fields, "used_space", s->exclusive);
+      if (r < 0)
+	return r;
+    }
+
+  return metric_build_send_unsigned(mf, link, sc->config_name, s->num, fields);
 }
 
 static int
 metrics_snapper_config_count_generate(const MetricFamily *mf, sd_varlink *link,
 				      void *userdata)
 {
-  sd_json_variant *top = userdata;
+  const SnapperConfigs *scs = userdata;
 
-  return metric_build_send_unsigned(mf, link, NULL,
-				    sd_json_variant_elements(top) / 2, NULL);
+  return metric_build_send_unsigned(mf, link, NULL, scs->count, NULL);
 }
 
 static int
 metrics_snapper_snapshot_count_generate(const MetricFamily *mf, sd_varlink *link,
 					void *userdata)
 {
-  sd_json_variant *top = userdata;
-  size_t n = sd_json_variant_elements(top);
+  const SnapperConfigs *scs = userdata;
   int r;
 
-  for (size_t i = 0; i < n; i += 2)
+  for (size_t i = 0; i < scs->count; i++)
     {
-      sd_json_variant *key = sd_json_variant_by_index(top, i);
-      sd_json_variant *snapshots = sd_json_variant_by_index(top, i + 1);
+      const struct snapshot_config *sc = scs->list[i];
 
-      r = metric_build_send_unsigned(mf, link, sd_json_variant_string(key),
-				     sd_json_variant_elements(snapshots), NULL);
+      r = metric_build_send_unsigned(mf, link, sc->config_name, sc->count, NULL);
       if (r < 0)
 	return r;
     }
@@ -133,21 +175,25 @@ static int
 metrics_snapper_snapshot_generate(const MetricFamily *mf, sd_varlink *link,
 				  void *userdata)
 {
-  sd_json_variant *top = userdata;
-  size_t n = sd_json_variant_elements(top);
+  const SnapperConfigs *scs = userdata;
   int r;
 
-  for (size_t i = 0; i < n; i += 2)
+  for (size_t i = 0; i < scs->count; i++)
     {
-      sd_json_variant *key = sd_json_variant_by_index(top, i);
-      sd_json_variant *snapshots = sd_json_variant_by_index(top, i + 1);
-      const char *config = sd_json_variant_string(key);
-      size_t count = sd_json_variant_elements(snapshots);
+      const struct snapshot_config *sc = scs->list[i];
 
-      for (size_t j = 0; j < count; j++)
+      for (size_t j = 0; j < sc->count; j++)
 	{
-	  r = metric_build_send_snapshot(mf, link, config,
-					 sd_json_variant_by_index(snapshots, j));
+	  const struct snapshot_info *s = &sc->snapshots[j];
+
+	  if (s->error)
+	    {
+	      log_msg(LOG_DEBUG, "Skipping snapshot %" PRIu64 " of config '%s': %s",
+		      s->num, sc->config_name, s->error);
+	      continue;
+	    }
+
+	  r = metric_build_send_snapshot(mf, link, sc, s);
 	  if (r < 0)
 	    return r;
 	}
@@ -206,53 +252,18 @@ snapper_metrics_describe(sd_varlink *link)
 }
 
 int
-snapper_metrics_list(sd_varlink *link, const char *cache, bool disk_usage)
+snapper_metrics_list(sd_varlink *link, enum mode disk_usage)
 {
-  _cleanup_free_ char *output = NULL;
-  _cleanup_(sd_json_variant_unrefp) sd_json_variant *top = NULL;
+  _cleanup_(snapper_configs_free) SnapperConfigs scs = {};
   int r;
 
-  if (isempty(cache))
-    {
-      if (disk_usage)
-	r = exec_cmd(&output, "snapper", "snapper", "--jsonout", "list", "-a", NULL);
-      else
-	r = exec_cmd(&output, "snapper", "snapper", "--jsonout", "list", "-a",
-		    "--disable-used-space", NULL);
-      if (r != 0)
-	{
-	  log_msg(LOG_DEBUG, "exec_cmd(snapper --jsonout list -a) failed: %s",
-		  r < 0 ? strerror(-r) : "command returned non-zero exit code");
-	  return 0; // snapper not installed or usable, nothing to report
-	}
-    }
-  else
-    {
-      r = import_file(cache, &output);
-      if (r != 0)
-	{
-	  log_msg(LOG_ERR, "Importing snapper cache file failed: %s",
-		  strerror(-r));
-	  return 0; // couldn't read cache, nothing to report
-	}
-    }
-
-  r = sd_json_parse(output, 0, &top, NULL, NULL);
+  r = load_snapper_configs(disk_usage, &scs);
   if (r < 0)
-    {
-      log_msg(LOG_ERR, "Failed to parse snapper output: %s", strerror(-r));
-      return r;
-    }
-
-  if (!sd_json_variant_is_object(top))
-    {
-      log_msg(LOG_ERR, "Unexpected JSON output from snapper");
-      return -EINVAL;
-    }
+    return r;
 
   for (const MetricFamily *mf = snapper_metric_family_table; mf->name; mf++)
     {
-      r = mf->generate(mf, link, top);
+      r = mf->generate(mf, link, &scs);
       if (r < 0)
 	{
 	  log_msg(LOG_DEBUG, "Failed to list metric family '%s': %s", mf->name, strerror(-r));

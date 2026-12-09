@@ -252,34 +252,72 @@
     <title>Options in section [Snapper]</title>
     <variablelist>
       <varlistentry>
-        <term><varname>cache</varname></term>
-        <listitem>
-          <para>
-            Path to a file containing the cached JSON output of
-            <command>snapper --jsonout list -a</command>. If this option is
-            set, the content of this file is used instead of calling
-            <command>snapper</command> directly to determine the configured
-            <command>snapper</command> configs and their btrfs snapshots.
-            Depending on the hardware, number of snapshots and size can the
-	    <command>snapper list -a</command> command take a very long time
-	    to run, far longer than is acceptable.
-            Pointing this option at a file that is refreshed independently
-	    (for example by a periodic timer) program aborts due to timeouts.
-          </para>
-        </listitem>
-      </varlistentry>
-      <varlistentry>
         <term><varname>disk_usage</varname></term>
         <listitem>
           <para>
-            A boolean value which controls whether the
-            <command>used_space</command> field of the
-            <literal>org.openSUSE.Metrics.Snapper.Snapshot</literal> metric
-            is collected. This option is disabled by default, since
-	    calculating the used space of a snapshot can be very
-            time consuming. This option has no effect if
-	    <varname>cache</varname> is set.
+            Controls how the exclusively used disk space of a snapshot,
+            reported in the <command>used_space</command> field of the
+            <literal>org.openSUSE.Metrics.Snapper.Snapshot</literal> metric,
+            is calculated. Must be one of the following values:
           </para>
+          <variablelist>
+            <varlistentry>
+              <term><literal>auto</literal></term>
+              <listitem>
+                <para>
+                  If btrfs quota groups are enabled, use
+                  <literal>qgroup_auto</literal>, otherwise use
+                  <literal>du</literal>. This is the built-in default.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>qgroup_pure</literal></term>
+              <listitem>
+                <para>
+                  Use the existing btrfs qgroup values, even if the kernel
+                  marks the qgroup accounting as inconsistent.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>qgroup_rescan</literal></term>
+              <listitem>
+                <para>
+                  Unconditionally trigger a btrfs quota rescan before reading
+                  the qgroup values. This can be very time consuming.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>qgroup_auto</literal></term>
+              <listitem>
+                <para>
+                  Use the existing btrfs qgroup values, but trigger a rescan
+                  first if the kernel marks the qgroup accounting as
+                  inconsistent.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>du</literal></term>
+              <listitem>
+                <para>
+                  Ignore btrfs qgroups entirely and calculate the exclusive
+                  size the same way <command>btrfs filesystem du -s</command>
+                  does. This can be very time consuming.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>none</literal></term>
+              <listitem>
+                <para>
+		  Ignore disk usage entirely.
+                </para>
+              </listitem>
+            </varlistentry>
+          </variablelist>
         </listitem>
       </varlistentry>
     </variablelist>
@@ -291,16 +329,16 @@
       <title>/etc/metrics-exporter/metrics-exporter.conf</title>
       <programlisting>
 [Global]
-#debug=false
+debug=false
 verbose=true
 
 [Metrics]
-# Network, SELinux, UPower, Snapper and Btrfs metrics are enabled per default
+# Btrfs, Network, SELinux, Snapper and UPower metrics are enabled per default
+btrfs=true
 network=true
 selinux=true
-upower=true
 snapper=true
-btrfs=true
+upower=true
 # Listing installed packages is disabled per default
 packages=false
 
@@ -309,11 +347,10 @@ packages=false
 booleans=false
 
 [Snapper]
-# Use a periodically refreshed cache instead of calling snapper directly
-cache=/var/cache/metrics-exporter/snapper-list.json
-# Collecting the used space of snapshots is disabled per default, as it
-# can be very expensive
-disk_usage=false
+# Calculating the exclusive disk usage of a snapshot can be expensive;
+# "auto" picks qgroups if available, falling back to "du" otherwise.
+# "qgroup_pure" is the quickest way to get the data, but not always reliable.
+disk_usage=qgroup_pure
       </programlisting>
     </example>
   </refsect1>

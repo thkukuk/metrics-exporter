@@ -119,7 +119,8 @@ and a UPower daemon is running.
 
 The `org.openSUSE.Metrics.Snapper.*` metrics can be disabled via
 `metrics-exporter.conf` (see [Configuration](#configuration) below). They
-are only reported if the `snapper` command is installed and usable.
+are only reported for the `snapper` configs listed in
+`/etc/sysconfig/snapper`.
 
 The `org.openSUSE.Metrics.Btrfs.*` metrics can be disabled via
 `metrics-exporter.conf` (see [Configuration](#configuration) below). They
@@ -164,6 +165,7 @@ values are stripped.
 | `[Global]` | General options controlling the behaviour of `metrics-exporter` itself. |
 | `[Metrics]` | Options controlling which groups of metrics are exported. |
 | `[SELinux]` | Options specific to the SELinux metrics. |
+| `[Snapper]` | Options specific to the `snapper` metrics. |
 
 #### `[Global]`
 
@@ -189,6 +191,12 @@ values are stripped.
 | --- | --- |
 | `booleans` | A boolean value which controls whether the state of the SELinux policy booleans is included in the `org.openSUSE.Metrics.SELinux.PolicyBooleans` metric. The built-in default is `true`. This option has no effect if `selinux` is disabled in the `[Metrics]` section. |
 
+#### `[Snapper]`
+
+| Option | Description |
+| --- | --- |
+| `disk_usage` | Controls how the exclusive disk usage reported in the `used_space` field of the `org.openSUSE.Metrics.Snapper.Snapshot` metric is calculated. One of `auto` (use qgroups if enabled, else `du`; the built-in default), `qgroup_pure` (use existing qgroup values even if inconsistent), `qgroup_rescan` (always rescan qgroups first), `qgroup_auto` (rescan qgroups only if inconsistent), `du` (ignore qgroups, walk the snapshot directory tree like `btrfs filesystem du -s`) or `none` (no disk usage calculation). |
+
 ### Example
 
 `/etc/metrics-exporter/metrics-exporter.conf`:
@@ -211,4 +219,9 @@ packages=false
 [SELinux]
 # Do not report the individual SELinux policy booleans
 booleans=false
+
+[Snapper]
+# Calculating the exclusive disk usage of a snapshot can be expensive;
+# "auto" picks qgroups if available, falling back to "du" otherwise
+disk_usage=auto
 ```
