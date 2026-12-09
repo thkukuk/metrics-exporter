@@ -299,7 +299,11 @@ snapshot_config(const char *config_name, enum mode mode,
 
   r = list_snapshots(snapshots_dir, &snapshots, &count);
   if (r == -ENODATA || count == 0)
-    return 0;
+    {
+      if (ret_sc)
+	*ret_sc = TAKE_PTR(sc);
+      return 0;
+    }
   if (r < 0)
     {
       if (asprintf(errmsg, "Cannot access '%s': %s", snapshots_dir, strerror(-r)) < 0)
