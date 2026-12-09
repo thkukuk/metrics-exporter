@@ -215,14 +215,15 @@ help(void)
 	  "\n"
 	  "Options:\n"
 	  "  -a, --auto           Rescan qgroup accounting if the inconsistent\n"
-	  "                       flag is set, else not (default).\n"
+	  "                       flag is set, else not (default)\n"
 	  "  -q, --qgroup         Use the existing qgroup values, whether they\n"
-	  "                       are consistent or not.\n"
+	  "                       are consistent or not\n"
 	  "  -r, --rescan         Unconditionally rescan the qgroup accounting,\n"
-	  "                       then read the qgroup values.\n"
-	  "  -d, --du             Ignore qgroups, calculate the exclusive size.\n"
-	  "  -n, --none           Don't read exclusively used disk space.\n"
-	  "  -h, --help           Print this help and exit.\n");
+	  "                       then read the qgroup values\n"
+	  "  -d, --du             Ignore qgroups, calculate the exclusive size\n"
+	  "  -n, --none           Don't read exclusively used disk space\n"
+	  "  -h, --help           Print this help and exit\n"
+	  "      --version        Print program version\n");
 }
 
 int
@@ -236,6 +237,7 @@ main(int argc, char **argv)
     { "rescan",	 no_argument,        NULL, 'r' },
     { "du",      no_argument,        NULL, 'd' },
     { "help",	 no_argument,        NULL, 'h' },
+    { "version", no_argument,        NULL, '\255' },
     { NULL, 0, NULL, 0 },
   };
   int retval = 0;
@@ -265,6 +267,9 @@ main(int argc, char **argv)
 	  help();
 	  return 0;
 	  break;
+	case '\255':
+	  fprintf(stdout, "sndu (%s) %s\n", PACKAGE, VERSION);
+          return 0;
 	default:
 	  usage(stderr);
 	  return EINVAL;
