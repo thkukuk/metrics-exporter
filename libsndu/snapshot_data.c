@@ -181,7 +181,7 @@ list_snapshots(const char *snapshots_dir,
       errno = 0;
       num = strtoul(p, &endptr, 10);
       if (errno == ERANGE || *endptr != '\0' || endptr == p)
-	return -ERANGE;
+	continue;
 
       r = join_path(snapshots_dir, p, &subvol_path);
       if (r < 0)
