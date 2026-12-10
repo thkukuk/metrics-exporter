@@ -231,7 +231,6 @@ snapshot_config_free(struct snapshot_config *var)
 
   for (i = 0; i < var->count; i++)
     {
-      free(var->snapshots[i].error);
       free(var->snapshots[i].type);
       free(var->snapshots[i].date);
       free(var->snapshots[i].user);
@@ -320,21 +319,17 @@ snapshot_config(const char *config_name, enum mode mode,
       return r;
     }
 
-  if (mode == MODE_AUTO || mode == MODE_QGROUP_PURE ||
-      mode == MODE_QGROUP_RESCAN || mode == MODE_QGROUP_AUTO)
+  r = qgroup_query_enabled_and_inconsistent(snapshots_dir_fd, &(sc->quota_enabled),
+					    &(sc->qgroup_inconsistent));
+  if (r < 0)
     {
-      r = qgroup_query_enabled_and_inconsistent(snapshots_dir_fd, &(sc->quota_enabled),
-						&(sc->qgroup_inconsistent));
-      if (r < 0)
-	{
-	  if (asprintf(errmsg, "Query qgroup status failed: %s\n", strerror(-r)) < 0)
-	    return -ENOMEM;
-	  return r;
-	}
-
-      if (mode == MODE_AUTO)
-	mode = sc->quota_enabled ? MODE_QGROUP_AUTO : MODE_DU;
+      if (asprintf(errmsg, "Query qgroup status failed: %s\n", strerror(-r)) < 0)
+	return -ENOMEM;
+      return r;
     }
+
+  if (mode == MODE_AUTO)
+    mode = sc->quota_enabled ? MODE_QGROUP_AUTO : MODE_DU;
 
   if (mode == MODE_QGROUP_PURE || mode == MODE_QGROUP_RESCAN ||
       mode == MODE_QGROUP_AUTO)
@@ -393,7 +388,6 @@ snapshot_config(const char *config_name, enum mode mode,
       _cleanup_free_ char *info_xml_path = NULL;
       _cleanup_close_ int snap_fd = -EBADF;
       uint64_t subvolid = 0;
-      int subvolid_r;
       struct snapshot_xml_info xi;
 
       sc->snapshots[i].num = num;
@@ -425,14 +419,25 @@ snapshot_config(const char *config_name, enum mode mode,
 
       snap_fd = open(snapshot_path, O_RDONLY | O_DIRECTORY);
       if (snap_fd < 0)
-	subvolid_r = -errno;
-      else
-	subvolid_r = btrfs_get_subvol_id(snap_fd, &subvolid);
+	{
+	  r = -errno;
+	  if (asprintf(errmsg, "open() failed: %s", strerror(-r)) < 0)
+	    return -ENOMEM;
+	  return r;
+	}
 
-      if (subvolid_r == 0 && active_id > 0 && subvolid == active_id)
+      r = btrfs_get_subvol_id(snap_fd, &subvolid);
+      if (r < 0)
+	{
+	  if (asprintf(errmsg, "btrfs_get_subvol_id() failed: %s", strerror(-r)) < 0)
+	    return -ENOMEM;
+	  return r;
+	}
+
+      if (active_id > 0 && subvolid == active_id)
 	sc->active_num = num;
 
-      if (subvolid_r == 0 && default_id > 0 && subvolid == default_id)
+      if (default_id > 0 && subvolid == default_id)
 	sc->default_num = num;
 
       if (mode == MODE_DU)
@@ -449,25 +454,25 @@ snapshot_config(const char *config_name, enum mode mode,
 	{
 	  struct qgroup_usage usage;
 
-	  if (subvolid_r < 0)
+	  if (sc->quota_enabled)
 	    {
-	      if (asprintf(&sc->snapshots[i].error, "%s", strerror(-subvolid_r)) < 0)
-		return -ENOMEM;
-	      continue;
-	    }
-
-	  r = qgroup_query_usage(snapshots_dir_fd, calc_qgroup(0, subvolid), &usage);
-	  if (r < 0)
-	    {
-	      if (asprintf(&sc->snapshots[i].error, "%s",
-			   r == -ENOENT ? "no qgroup found (quota enabled?)" :
-			   strerror(-r)) < 0)
-		return -ENOMEM;
+	      r = qgroup_query_usage(snapshots_dir_fd, calc_qgroup(0, subvolid), &usage);
+	      if (r < 0)
+		{
+		  if (asprintf(errmsg, "qgroup_query_usage() failed: %s", strerror(-r)) < 0)
+		    return -ENOMEM;
+		  return r;
+		}
+	      else
+		{
+		  sc->snapshots[i].referenced = usage.referenced;
+		  sc->snapshots[i].exclusive = usage.exclusive;
+		}
 	    }
 	  else
 	    {
-	      sc->snapshots[i].referenced = usage.referenced;
-	      sc->snapshots[i].exclusive = usage.exclusive;
+	      sc->snapshots[i].referenced = 0;
+	      sc->snapshots[i].exclusive = 0;
 	    }
 	}
     }

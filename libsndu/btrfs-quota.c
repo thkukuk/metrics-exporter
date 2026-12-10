@@ -12,6 +12,7 @@
 #include <linux/btrfs.h>
 #include <linux/btrfs_tree.h>
 
+#include "basics.h"
 #include "btrfs-quota.h"
 
 qgroup_t
@@ -151,21 +152,20 @@ struct qgroup_status {
 };
 
 static void
-qgroup_status_cb(const struct btrfs_ioctl_search_header *sh, const void *item, void *user)
+qgroup_status_cb(const struct btrfs_ioctl_search_header _unused_(*sh),
+		 const void *item, void *user)
 {
-	struct qgroup_status *status = user;
-	struct btrfs_qgroup_status_item st;
-	uint64_t flags;
+  struct qgroup_status *status = user;
+  struct btrfs_qgroup_status_item st;
+  uint64_t flags;
 
-	(void)sh;
+  memcpy(&st, item, sizeof(st));
 
-	memcpy(&st, item, sizeof(st));
+  flags = le64toh(st.flags);
 
-	flags = le64toh(st.flags);
-
-	status->found = true;
-	status->enabled = (flags & BTRFS_QGROUP_STATUS_FLAG_ON) != 0;
-	status->inconsistent = (flags & BTRFS_QGROUP_STATUS_FLAG_INCONSISTENT) != 0;
+  status->found = true;
+  status->enabled = (flags & BTRFS_QGROUP_STATUS_FLAG_ON) != 0;
+  status->inconsistent = (flags & BTRFS_QGROUP_STATUS_FLAG_INCONSISTENT) != 0;
 }
 
 static int
@@ -245,8 +245,14 @@ qgroup_query_enabled_and_inconsistent(int fd, bool *enabled, bool *inconsistent)
   int r;
 
   r = qgroup_query_status(fd, &status);
-  if (r < 0)
+  if (r < 0 && r != -ENOENT)
     return r;
+
+  if (r == -ENOENT)
+    {
+      *enabled = false;
+      return 0;
+    }
 
   *enabled = status.found && status.enabled;
   *inconsistent = status.found && status.inconsistent;

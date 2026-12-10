@@ -21,7 +21,6 @@ struct snapshot_info
   uint64_t num;
   uint64_t exclusive;	/* Exclusive used size of snapshot */
   uint64_t referenced;  /* Referenced size of snapshot*/
-  char *error;		/* Error description; NULL on success */
   char *type;		/* Can be "single", "pre" or "post" */
   uint64_t pre_num;	/* Only valid for type "post", 0 otherwise */
   char *date;		/* Timestamp when the snapshot was created */
@@ -38,7 +37,7 @@ struct snapshot_config
   const char *config_name;
   char *subvolume;            /* path to subvolume with snapshots */
   bool quota_enabled;         /* If qgroups are enabled */
-  bool qgroup_inconsistent;   /* Status if qgroups are inconsistent or not */
+  bool qgroup_inconsistent;   /* Status if qgroups are inconsistent, only valid if quotas are enabled */
   uint64_t active_num;        /* number of the currently active snapshot, 0 means none */
   uint64_t default_num;       /* number of the default snapshot, 0 means none */
   struct snapshot_info *snapshots;

@@ -113,12 +113,6 @@ print_snapper_config(const struct snapshot_config *sc)
 
       snprintf(numbuf, sizeof(numbuf), "%" PRIu64 "%c", s->num, extra_sign(sc, s->num));
 
-      if (s->error)
-	{
-	  printf("  %7s  <error: %s>\n", numbuf, s->error);
-	  continue;
-	}
-
       if (s->pre_num)
 	snprintf(prebuf, sizeof(prebuf), "%" PRIu64, s->pre_num);
 

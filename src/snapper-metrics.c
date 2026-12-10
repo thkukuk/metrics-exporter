@@ -186,13 +186,6 @@ metrics_snapper_snapshot_generate(const MetricFamily *mf, sd_varlink *link,
 	{
 	  const struct snapshot_info *s = &sc->snapshots[j];
 
-	  if (s->error)
-	    {
-	      log_msg(LOG_DEBUG, "Skipping snapshot %" PRIu64 " of config '%s': %s",
-		      s->num, sc->config_name, s->error);
-	      continue;
-	    }
-
 	  r = metric_build_send_snapshot(mf, link, sc, s);
 	  if (r < 0)
 	    return r;
