@@ -360,26 +360,30 @@ upower_metrics_list(sd_varlink _unused_(*link))
 {
 #ifdef WITH_UPOWER_GLIB
   _cleanup_(battery_info_freep) struct battery_info *batteries = NULL;
+  g_autoptr(GError) error = NULL;
+  g_autoptr(GPtrArray) devices = NULL;
+  g_autoptr(UpClient) client = NULL;
   uint32_t battery_count = 0;
-  GError *error = NULL;
   int r;
 
-  UpClient *client = up_client_new_full(NULL, &error);
+  client = up_client_new_full(NULL, &error);
   if (!client)
     {
       log_msg(LOG_ERR, "Failed to connect to the UPower daemon: %s", error->message);
-      g_error_free(error);
       return 0; // No daemon, nothing to send.
     }
 
   // Get an array of all UPower devices
-  GPtrArray *devices = up_client_get_devices2(client);
+  devices = up_client_get_devices2(client);
   if (!devices)
     {
-      log_msg(LOG_ERR, "Failed to get devices.");
-      g_object_unref(client);
+      log_msg(LOG_ERR, "UPower: failed to get devices.");
       return 0; // No devices, nothing to send.
     }
+
+  // No devices, quit
+  if (devices->len == 0)
+    return 0;
 
   for (guint i = 0; i < devices->len; i++)
     {
@@ -394,13 +398,13 @@ upower_metrics_list(sd_varlink _unused_(*link))
 	battery_count++;
     }
 
+  // No batteries, quit
+  if (battery_count == 0)
+    return 0;
+
   batteries = calloc(battery_count+1, sizeof(struct battery_info));
   if (!batteries)
-    {
-      g_ptr_array_unref(devices);
-      g_object_unref(client);
-      return -ENOMEM;
-    }
+    return -ENOMEM;
 
   for (guint i = 0, bi = 0; i < devices->len; i++)
     {
@@ -428,9 +432,6 @@ upower_metrics_list(sd_varlink _unused_(*link))
 		   NULL);
       bi++;
     }
-
-  g_ptr_array_unref(devices);
-  g_object_unref(client);
 
   for (const MetricFamily *mf = upower_metric_family_table; mf->name; mf++)
     {
