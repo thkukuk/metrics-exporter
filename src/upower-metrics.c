@@ -377,7 +377,7 @@ upower_metrics_list(sd_varlink _unused_(*link))
   devices = up_client_get_devices2(client);
   if (!devices)
     {
-      log_msg(LOG_ERR, "UPower: failed to get devices.");
+      log_msg(LOG_ERR, "UPower: failed to get devices, is the upower package installed?");
       return 0; // No devices, nothing to send.
     }
 
