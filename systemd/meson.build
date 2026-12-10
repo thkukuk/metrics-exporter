@@ -7,11 +7,10 @@ else
   tmpfilesdir = get_option('prefix') / 'lib/tmpfiles.d'
 endif
 
-install_data(
-  'metrics-exporter.socket',
-  install_dir: unitdir,
-)
-install_data(
-  'metrics-exporter@.service',
-  install_dir: unitdir,
-)
+# systemd units
+install_data('metrics-exporter.socket', install_dir: unitdir)
+install_data('metrics-exporter@.service', install_dir: unitdir)
+
+# systemd tmpfiles.d
+install_data('metrics-exporter.conf', install_dir : tmpfilesdir)
+
