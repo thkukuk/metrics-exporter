@@ -23,17 +23,17 @@
   <refsect1>
     <title>Description</title>
     <para>
-      <command>sndu</command> prints, for every
+      The <command>sndu</command> lists the snapshot information for each
       <citerefentry><refentrytitle>snapper</refentrytitle><manvolnum>8</manvolnum></citerefentry>
-      configuration, all information about the snapshots. It provides 
-      different ways to calculate the used disk space of each snapshot.
+      configuration. It provides various options for calculating the
+      exclusive storage space required by a snapshot.
     </para>
     <para>
       If one or more <replaceable>CONFIG</replaceable> arguments are given
       on the command line, only those snapper configurations are processed.
-      Otherwise, every configuration listed in the
-      <literal>SNAPPER_CONFIGS</literal> variable of
-      <filename>/etc/sysconfig/snapper</filename> is processed.
+      Otherwise if no configuration is specified on the command line, all
+      configurations defined in the <literal>SNAPPER_CONFIGS</literal>
+      variable of <filename>/etc/sysconfig/snapper</filename> are processed.
     </para>
     <para>
       <command>sndu</command> only reads btrfs metadata; it never modifies a
@@ -46,36 +46,74 @@
     <title>Options</title>
     <variablelist>
       <varlistentry>
+        <term><option>-m</option> <replaceable>method</replaceable></term>
+        <term><option>--mode</option> <replaceable>method</replaceable></term>
+        <listitem>
+          <para>
+            Method to be used for getting the exclusive disk space usage.
+            <replaceable>method</replaceable> is one of:
+          </para>
+          <variablelist>
+            <varlistentry>
+              <term><literal>auto</literal></term>
+              <listitem>
+                <para>
+                  If quota is enabled, use <literal>qgroup_auto</literal>,
+                  otherwise use <literal>du</literal>. This is the default.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>du</literal></term>
+              <listitem>
+                <para>
+                  Calculate the exclusively used disk space directly, using
+                  FIEMAP information.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>qgroup_auto</literal></term>
+              <listitem>
+                <para>
+                  Use qgroup data, only rescanning the qgroup accounting if
+                  the inconsistent flag is set for a subvolume.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>qgroup_pure</literal></term>
+              <listitem>
+                <para>
+                  Use qgroup data, never rescanning, even if it is marked
+                  inconsistent.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>qgroup_rescan</literal></term>
+              <listitem>
+                <para>
+                  Always rescan the qgroup accounting first, then use the
+                  resulting data.
+                </para>
+              </listitem>
+            </varlistentry>
+            <varlistentry>
+              <term><literal>none</literal></term>
+              <listitem>
+                <para>Provide all snapshot data, but no disk usage.</para>
+              </listitem>
+            </varlistentry>
+          </variablelist>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
         <term><option>-a</option></term>
         <term><option>--auto</option></term>
         <listitem>
-          <para>
-            Rescan the qgroup accounting if the inconsistent flag is set for
-            a subvolume, otherwise use the existing qgroup values. This is
-            the default mode.
-          </para>
-        </listitem>
-      </varlistentry>
-
-      <varlistentry>
-        <term><option>-q</option></term>
-        <term><option>--qgroup</option></term>
-        <listitem>
-          <para>
-            Use the existing qgroup values, whether they are consistent or
-            not.
-          </para>
-        </listitem>
-      </varlistentry>
-
-      <varlistentry>
-        <term><option>-r</option></term>
-        <term><option>--rescan</option></term>
-        <listitem>
-          <para>
-            Unconditionally rescan the qgroup accounting before reading the
-            qgroup values.
-          </para>
+          <para>Shortcut for <option>--mode=auto</option>.</para>
         </listitem>
       </varlistentry>
 
@@ -83,10 +121,31 @@
         <term><option>-d</option></term>
         <term><option>--du</option></term>
         <listitem>
-          <para>
-            Ignore qgroups and calculate the exclusively used disk space
-            directly, using FIEMAP information.
-          </para>
+          <para>Shortcut for <option>--mode=du</option>.</para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><option>-q</option></term>
+        <term><option>--qgroup-auto</option></term>
+        <listitem>
+          <para>Shortcut for <option>--mode=qgroup_auto</option>.</para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><option>-p</option></term>
+        <term><option>--qgroup-pure</option></term>
+        <listitem>
+          <para>Shortcut for <option>--mode=qgroup_pure</option>.</para>
+        </listitem>
+      </varlistentry>
+
+      <varlistentry>
+        <term><option>-r</option></term>
+        <term><option>--qgroup-rescan</option></term>
+        <listitem>
+          <para>Shortcut for <option>--mode=qgroup_rescan</option>.</para>
         </listitem>
       </varlistentry>
 
@@ -94,7 +153,7 @@
         <term><option>-n</option></term>
         <term><option>--none</option></term>
         <listitem>
-          <para>Don't read the exclusively used disk space at all.</para>
+          <para>Shortcut for <option>--mode=none</option>.</para>
         </listitem>
       </varlistentry>
 

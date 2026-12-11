@@ -201,24 +201,49 @@ help(void)
   usage(stdout);
   fprintf(stdout,
 	  "\n"
-	  "List, for every snapper configuration, all information about\n"
-	  "the snapshots. Provides different ways to calculate the used\n"
-	  "disk usage of a snapshot.\n"
+	  "Lists the snapshot information for each Snapper configuration. Provides\n"
+	  "various options for calculating the exclusive storage space required by\n"
+	  "a snapshot.\n"
 	  "\n"
-	  "If no config is given on the command line, every configuration specified\n"
-	  "in " SYSCONFIG_FILE " is processed.\n"
+	  "If no configuration is specified on the command line, all configurations\n"
+	  "defined in " SYSCONFIG_FILE " are processed.\n"
 	  "\n"
 	  "Options:\n"
-	  "  -a, --auto           Rescan qgroup accounting if the inconsistent\n"
-	  "                       flag is set, else not (default)\n"
-	  "  -q, --qgroup         Use the existing qgroup values, whether they\n"
-	  "                       are consistent or not\n"
-	  "  -r, --rescan         Unconditionally rescan the qgroup accounting,\n"
-	  "                       then read the qgroup values\n"
-	  "  -d, --du             Ignore qgroups, calculate the exclusive size\n"
-	  "  -n, --none           Don't read exclusively used disk space\n"
+	  "  -m, --mode <method>  Method to be used for getting exclusive disk space usage:\n"
+	  "        auto (default) If quota is enabled, use 'qgroup_auto', else 'du'\n"
+	  "        du             Calculate the exclusively used disk space directly\n"
+	  "        qgroup_auto    Use qgroup data, only rescan if inconsistent flag is set\n"
+	  "        qgroup_pure    Use qgroup data, don't rescan, even if inconsistent\n"
+	  "        qgroup_rescan  Always do at first a qgroup rescan before using the data\n"
+	  "        none           Provide all snapshot data, but no disk usage\n"
+	  "  -a, --auto           Shortcut for --mode=auto\n"
+	  "  -d, --du             Shortcut for --mode=du\n"
+	  "  -q, --qgroup-auto    Shortcut for --mode=qgroup_auto\n"
+	  "  -p, --qgroup-pure    Shortcut for --mode=qgroup_pure\n"
+	  "  -r, --qgroup-rescan  Shortcut for --mode=qgroup_rescan\n"
+	  "  -n, --none           Shortcut for --mode=none\n"
 	  "  -h, --help           Print this help and exit\n"
 	  "      --version        Print program version\n");
+}
+
+static enum mode
+get_mode_enum(const char *value)
+{
+  if (streq(value, "auto"))
+    return MODE_AUTO;
+  else if (streq(value, "qgroup_pure"))
+    return MODE_QGROUP_PURE;
+  else if (streq(value, "qgroup_rescan"))
+    return MODE_QGROUP_RESCAN;
+  else if (streq(value, "qgroup_auto"))
+   return  MODE_QGROUP_AUTO;
+  else if (streq(value, "du"))
+    return MODE_DU;
+  else if (streq(value, "none"))
+    return MODE_NONE;
+
+  // the default
+  return MODE_AUTO;
 }
 
 int
@@ -226,37 +251,45 @@ main(int argc, char **argv)
 {
   enum mode mode = MODE_QGROUP_AUTO;
   static const struct option long_options[] = {
-    { "auto",    no_argument,        NULL, 'a' },
-    { "none",    no_argument,        NULL, 'n' },
-    { "qgroup",	 no_argument,        NULL, 'q' },
-    { "rescan",	 no_argument,        NULL, 'r' },
-    { "du",      no_argument,        NULL, 'd' },
-    { "help",	 no_argument,        NULL, 'h' },
-    { "version", no_argument,        NULL, '\255' },
-    { NULL, 0, NULL, 0 },
+    { "mode",          required_argument,  NULL, 'm'    },
+    { "auto",          no_argument,        NULL, 'a'    },
+    { "du",            no_argument,        NULL, 'd'    },
+    { "qgroup-auto",   no_argument,        NULL, 'q'    },
+    { "qgroup-pure",   no_argument,        NULL, 'p'    },
+    { "qgroup-rescan", no_argument,        NULL, 'r'    },
+    { "none",          no_argument,        NULL, 'n'    },
+    { "help",	       no_argument,        NULL, 'h'    },
+    { "version",       no_argument,        NULL, '\255' },
+    { NULL,            0,                  NULL, 0      },
   };
   int retval = 0;
   int c;
   int r;
 
-  while ((c = getopt_long(argc, argv, "aqrdhn", long_options, NULL)) != -1)
+  while ((c = getopt_long(argc, argv, "m:adqprnh", long_options, NULL)) != -1)
     {
       switch (c)
 	{
-	case 'a':
-	  mode = MODE_QGROUP_AUTO;
+	case 'm':
+	  mode = get_mode_enum(optarg);
 	  break;
-	case 'n':
-	  mode = MODE_NONE;
+	case 'a':
+	  mode = MODE_AUTO;
+	  break;
+	case 'd':
+	  mode = MODE_DU;
 	  break;
 	case 'q':
+	  mode = MODE_QGROUP_AUTO;
+	  break;
+	case 'p':
 	  mode = MODE_QGROUP_PURE;
 	  break;
 	case 'r':
 	  mode = MODE_QGROUP_RESCAN;
 	  break;
-	case 'd':
-	  mode = MODE_DU;
+	case 'n':
+	  mode = MODE_NONE;
 	  break;
 	case 'h':
 	  help();
