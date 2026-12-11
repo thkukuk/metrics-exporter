@@ -105,6 +105,9 @@ metrics_selinux_root_dir_generate(const MetricFamily *mf, sd_varlink *link,
   const char *root_dir;
   size_t len;
 
+  if (!is_selinux_enabled())            
+    return 0;
+
   root_dir = selinux_path();
   if (isempty(root_dir))
     return 0;
