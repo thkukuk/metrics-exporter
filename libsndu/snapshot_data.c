@@ -340,14 +340,14 @@ snapshot_config(const char *config_name, enum mode mode,
 	  r = btrfs_sync(snapshots_dir_fd);
 	  if (r < 0)
 	    {
-	      // XXX warn("sync failed: %s", strerror(-r));
+	      // XXX warn("btrfs sync failed: %s", strerror(-r));
 	      return r;
 	    }
 
-	  r = quota_rescan(snapshots_dir_fd);
+	  r = btrfs_quota_rescan(snapshots_dir_fd, /* wait= */true);
 	  if (r < 0)
 	    {
-	      // XXX warn("quota rescan failed: %s", strerror(-r));
+	      // XXX warn("btrfs quota rescan failed: %s", strerror(-r));
 	      return r;
 	    }
 
@@ -385,10 +385,8 @@ snapshot_config(const char *config_name, enum mode mode,
       char numbuf[32];
       _cleanup_free_ char *info_dir = NULL;
       _cleanup_free_ char *snapshot_path = NULL;
-      _cleanup_free_ char *info_xml_path = NULL;
       _cleanup_close_ int snap_fd = -EBADF;
       uint64_t subvolid = 0;
-      struct snapshot_xml_info xi;
 
       sc->snapshots[i].num = num;
 
@@ -399,6 +397,11 @@ snapshot_config(const char *config_name, enum mode mode,
       r = join_path(info_dir, "snapshot", &snapshot_path);
       if (r < 0)
 	return r;
+
+#ifdef WITH_LIBXML
+      _cleanup_free_ char *info_xml_path = NULL;
+      struct snapshot_xml_info xi;
+
       r = join_path(info_dir, INFO_XML_NAME, &info_xml_path);
       if (r < 0)
 	return r;
@@ -416,6 +419,7 @@ snapshot_config(const char *config_name, enum mode mode,
 	    return -ENOMEM;
 	}
       snapshot_xml_info_free(&xi);
+#endif
 
       snap_fd = open(snapshot_path, O_RDONLY | O_DIRECTORY);
       if (snap_fd < 0)

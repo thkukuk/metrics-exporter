@@ -216,7 +216,7 @@ qgroup_is_inconsistent(int fd, bool *result)
  * negative errno code is returned.
  */
 int
-quota_is_enabled(int fd, bool *result)
+btrfs_quota_is_enabled(int fd, bool *result)
 {
   struct qgroup_status status;
   int r;
@@ -261,31 +261,25 @@ qgroup_query_enabled_and_inconsistent(int fd, bool *enabled, bool *inconsistent)
 }
 
 int
-quota_rescan(int fd)
+btrfs_quota_rescan(int fd, bool wait)
 {
   struct btrfs_ioctl_quota_rescan_args args;
   int r;
 
   memset(&args, 0, sizeof(args));
 
-  for (;;)
+  if (ioctl(fd, BTRFS_IOC_QUOTA_RESCAN, &args) < 0)
     {
-      if (ioctl(fd, BTRFS_IOC_QUOTA_RESCAN, &args) == 0)
-	break;
-
       r = -errno;
-      if (r == -EINPROGRESS)
-	{
-	  if (ioctl(fd, BTRFS_IOC_QUOTA_RESCAN_WAIT) < 0)
-	    return -errno;
-
-	  continue;
-	}
-      return r;
+      if (r != -EINPROGRESS)
+	return r;
     }
 
-  if (ioctl(fd, BTRFS_IOC_QUOTA_RESCAN_WAIT) < 0)
-    return -errno;
+  if (wait)
+    {
+      if (ioctl(fd, BTRFS_IOC_QUOTA_RESCAN_WAIT) < 0)
+	return -errno;
+    }
 
   return 0;
 }
