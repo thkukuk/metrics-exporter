@@ -112,12 +112,16 @@ dump_config(const struct config_t *cfg)
   printf("\n[Metrics]\n");
   printf("network=%s\n", strbool(cfg->network));
   printf("packages=%s\n", strbool(cfg->packages));
+#ifdef WITH_SELINUX
   printf("selinux=%s\n", strbool(cfg->selinux));
+#endif
   printf("upower=%s\n", strbool(cfg->upower));
   printf("snapper=%s\n", strbool(cfg->snapper));
   printf("btrfs=%s\n", strbool(cfg->btrfs));
+#ifdef WITH_SELINUX
   printf("\n[SELinux]\n");
   printf("booleans=%s\n", strbool(cfg->selinux_booleans));
+#endif
   printf("\n[Snapper]\n");
   printf("disk_usage=%s\n", snapper_mode_to_str(cfg->snapper_disk_usage));
 }

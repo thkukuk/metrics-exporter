@@ -15,7 +15,9 @@
 #include "btrfs-metrics.h"
 #include "network-metrics.h"
 #include "packages-metrics.h"
+#ifdef WITH_SELINUX
 #include "selinux-metrics.h"
+#endif
 #include "snapper-metrics.h"
 #include "upower-metrics.h"
 #include "varlink-io.systemd.Metrics.h"
@@ -184,9 +186,11 @@ vl_method_metrics_describe(sd_varlink *link, sd_json_variant *parameters,
   if (r < 0)
     return r;
 
+#ifdef WITH_SELINUX
   r = selinux_metrics_describe(link);
   if (r < 0)
     return r;
+#endif
 
   r = upower_metrics_describe(link);
   if (r < 0)
@@ -243,12 +247,14 @@ vl_method_metrics_list(sd_varlink *link, sd_json_variant *parameters,
 	return r;
     }
 
+#ifdef WITH_SELINUX
   if (cfg->selinux)
     {
       r = selinux_metrics_list(link, cfg->selinux_booleans);
       if (r < 0)
 	return r;
     }
+#endif
 
   if (cfg->upower)
     {

@@ -2,14 +2,14 @@
 
 #include "config.h"
 
+#ifdef WITH_SELINUX
+
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <systemd/sd-json.h>
 #include <systemd/sd-varlink.h>
-#ifdef WITH_SELINUX
 #include <selinux/selinux.h>
-#endif
 #ifdef WITH_LIBRPM
 #include <rpm/rpmlib.h>
 #include <rpm/rpmts.h>
@@ -25,24 +25,19 @@
 #include "selinux-metrics.h"
 
 static int
-metrics_selinux_status_generate(const MetricFamily *mf, sd_varlink *link, 
+metrics_selinux_status_generate(const MetricFamily *mf, sd_varlink *link,
 				void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   if (is_selinux_enabled() > 0)
     return metric_build_send_string(mf, link, NULL, "enabled", NULL);
   else
     return metric_build_send_string(mf, link, NULL, "disabled", NULL);
-#else
-  return 0;
-#endif
 }
 
 static int
-metrics_selinux_mode_generate(const MetricFamily *mf, sd_varlink *link, 
+metrics_selinux_mode_generate(const MetricFamily *mf, sd_varlink *link,
                               void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   int r;
 
   if (!is_selinux_enabled())
@@ -59,16 +54,12 @@ metrics_selinux_mode_generate(const MetricFamily *mf, sd_varlink *link,
       log_msg(LOG_ERR, "security_getenforce() failed: %s", strerror(-r));
       return r;
     }
-#else
-  return 0;
-#endif
 }
 
 static int
 metrics_selinux_mode_configfile_generate(const MetricFamily *mf, sd_varlink *link,
                               		 void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   int rc;
   int r;
 
@@ -91,21 +82,17 @@ metrics_selinux_mode_configfile_generate(const MetricFamily *mf, sd_varlink *lin
     return metric_build_send_string(mf, link, NULL, "disabled", NULL);
   else
     return metric_build_send_string(mf, link, NULL, "unknown", NULL);
-#else
-  return 0;
-#endif
 }
 
 static int
 metrics_selinux_root_dir_generate(const MetricFamily *mf, sd_varlink *link,
                                   void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   _cleanup_free_ char *cp = NULL;
   const char *root_dir;
   size_t len;
 
-  if (!is_selinux_enabled())            
+  if (!is_selinux_enabled())
     return 0;
 
   root_dir = selinux_path();
@@ -124,16 +111,12 @@ metrics_selinux_root_dir_generate(const MetricFamily *mf, sd_varlink *link,
     cp[len-1] = '\0';
 
   return metric_build_send_string(mf, link, NULL, cp, NULL);
-#else
-  return 0;
-#endif
 }
 
 static int
 metrics_selinux_policy_generate(const MetricFamily *mf, sd_varlink *link,
                                 void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   const char *policy_path;
 
   if (!is_selinux_enabled())
@@ -144,16 +127,12 @@ metrics_selinux_policy_generate(const MetricFamily *mf, sd_varlink *link,
     return 0;
 
   return metric_build_send_string(mf, link, NULL, basename(policy_path), NULL);
-#else
-  return 0;
-#endif
 }
 
 static int
 metrics_selinux_policy_mls_generate(const MetricFamily *mf, sd_varlink *link,
                                     void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   int r;
 
   if (!is_selinux_enabled())
@@ -170,16 +149,12 @@ metrics_selinux_policy_mls_generate(const MetricFamily *mf, sd_varlink *link,
       log_msg(LOG_ERR, "is_selinux_mls_enabled() failed: %s", strerror(-r));
       return r;
     }
-#else
-  return 0;
-#endif
 }
 
 static int
 metrics_selinux_policy_deny_unknown_generate(const MetricFamily *mf, sd_varlink *link,
                                              void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   int r;
 
   if (!is_selinux_enabled())
@@ -196,16 +171,12 @@ metrics_selinux_policy_deny_unknown_generate(const MetricFamily *mf, sd_varlink 
       log_msg(LOG_ERR, "security_deny_unknown() failed: %s", strerror(-r));
       return r;
     }
-#else
-  return 0;
-#endif
 }
 
 static int
 metrics_selinux_checkreqprot_generate(const MetricFamily *mf, sd_varlink *link,
                                       void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   int r;
 
   if (!is_selinux_enabled())
@@ -222,16 +193,12 @@ metrics_selinux_checkreqprot_generate(const MetricFamily *mf, sd_varlink *link,
       log_msg(LOG_ERR, "security_get_checkreqprot() failed: %s", strerror(-r));
       return r;
     }
-#else
-  return 0;
-#endif
 }
 
 static int
 metrics_selinux_policy_version_generate(const MetricFamily *mf, sd_varlink *link,
                                         void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   int vers;
   int r;
 
@@ -247,26 +214,24 @@ metrics_selinux_policy_version_generate(const MetricFamily *mf, sd_varlink *link
     }
 
   return metric_build_send_unsigned(mf, link, NULL, vers, NULL);
-#else
-  return 0;
-#endif
 }
 
 static int
 metrics_selinux_policy_rpm_version_generate(const MetricFamily *mf, sd_varlink *link,
                                             void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
-  Header h;
-  rpmts ts;
-  rpmdbMatchIterator iter;
   const char *pkg_name = "selinux-policy";
   int r;
 
   if (!is_selinux_enabled())
     return 0;
 
+  // XXX Epoch field is ignored in both cases
 #ifdef WITH_LIBRPM
+  Header h;
+  rpmts ts;
+  rpmdbMatchIterator iter;
+
   if (rpmReadConfigFiles(NULL, NULL) != 0)
     {
       log_msg(LOG_ERR, "Failed to read RPM configuration");
@@ -314,33 +279,23 @@ metrics_selinux_policy_rpm_version_generate(const MetricFamily *mf, sd_varlink *
 
 #else
   /*
-    XXX two problems:
-    1. selinux-policy could be installed several times with different versions
-    2. epoch field is ignored
+    XXX selinux-policy could be installed several times with different versions
   */
-  char *version = NULL, *release = NULL, *arch = NULL;
-  _cleanup_free_ char *rpm_info = NULL;
+  _cleanup_free_ char *pkg_version = NULL;
 
-  r = exec_cmd(&rpm_info, "rpm", "rpm", "-q", "--qf", "%{VERSION} %{RELEASE} %{ARCH}", pkg_name, NULL);
+  r = exec_cmd(&pkg_version, "rpm", "rpm", "-q", "--qf", "%{VERSION}-%{RELEASE}", pkg_name, NULL);
   if (r < 0)
     {
       log_msg(LOG_ERR, "exec_cmd(rpm -q --qf...) failed: %s", strerror(-r));
       return 0;
     }
 
-  log_msg(LOG_DEBUG, "exec_cmd(rpm): %s", strna(rpm_info));
+  log_msg(LOG_DEBUG, "exec_cmd(rpm): %s", strna(pkg_version));
 
-  if (isempty(rpm_info))
+  if (isempty(pkg_version))
     return 0;
 
-  version = strtok(rpm_info, " ");
-  release = strtok(NULL, " ");
-  arch    = strtok(NULL, " ");
-
-  return metric_build_send_rpm(mf, link, pkg_name, strna(version), strempty(release), strempty(arch), NULL);
-#endif
-#else
-  return 0;
+  return metric_build_send_string(mf, link, pkg_name, pkg_version, NULL);
 #endif
 }
 
@@ -348,7 +303,6 @@ static int
 metrics_selinux_policy_booleans_generate(const MetricFamily *mf, sd_varlink *link,
                                          void _unused_(*userdata))
 {
-#ifdef WITH_SELINUX
   char **bools = NULL;
   int nbool = 0;
   int r;
@@ -394,7 +348,6 @@ metrics_selinux_policy_booleans_generate(const MetricFamily *mf, sd_varlink *lin
 	    return r;
 	}
     }
-#endif
   return 0;
 }
 
@@ -511,3 +464,5 @@ selinux_metrics_list(sd_varlink *link, bool booleans)
 
   return 0;
 }
+
+#endif
