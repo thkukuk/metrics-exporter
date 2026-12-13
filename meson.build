@@ -73,7 +73,11 @@ upower_glib = dependency('upower-glib', required: get_option('upower-glib'))
 if upower_glib.found()
   conf.set('WITH_UPOWER_GLIB', 1)
 endif
-libxml2 = dependency('libxml-2.0', required : true)
+libxml2 = dependency('libxml-2.0', required: get_option('snapper'))
+if libxml2.found()
+  conf.set('WITH_SNAPSHOTS', 1)
+  conf.set('WITH_LIBXML', 1)
+endif
 
 libsndu_c = files('libsndu/btrfs-du.c', 'libsndu/btrfs-misc.c',
                   'libsndu/btrfs-quota.c', 'libsndu/snapshot_data.c',

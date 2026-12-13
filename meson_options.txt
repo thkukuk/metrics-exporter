@@ -6,6 +6,8 @@ option('librpm', type: 'feature', value: 'auto',
        description: 'librpm support')
 option('upower-glib', type: 'feature', value: 'auto',
        description: 'UPower support')
+option('snapper', type: 'feature', value: 'auto',
+       description: 'Support for snapper snapshots')
 option('man', type: 'feature', value: 'auto',
        description: 'Generate and install manual pages')
 option('bashcompletiondir', type : 'string',

@@ -2,6 +2,8 @@
 
 #include "config.h"
 
+#ifdef WITH_LIBXML
+
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -108,3 +110,5 @@ snapshot_xml_info_free(struct snapshot_xml_info *info)
   info->description = mfree(info->description);
   info->userdata = mfree(info->userdata);
 }
+
+#endif
