@@ -20,9 +20,11 @@
 #include <getopt.h>
 #include <pwd.h>
 #include <stdarg.h>
+#include <unistd.h>
 #include <inttypes.h>
 #include <sys/stat.h>
 #include <libeconf.h>
+#include <libsmartcols.h>
 
 #include "basics.h"
 #include "snapshot_data.h"
@@ -84,9 +86,46 @@ extra_sign(const struct snapshot_config *sc, uint64_t num)
   return sign[is_default][is_active];
 }
 
-static void
+static inline void
+scols_unref_tablep(struct libscols_table **tb)
+{
+  if (tb && *tb)
+    scols_unref_table(*tb);
+}
+
+enum {
+  COL_NUM = 0,
+  COL_TYPE,
+  COL_PRE,
+  COL_DATE,
+  COL_USER,
+  COL_USED,
+  COL_CLEANUP,
+  COL_DESC,
+  COL_USERDATA,
+  COL_MAX
+};
+
+static const struct {
+  const char *name;
+  double whint;  // width hint: 0 none, <1 fraction of terminal width
+  int flags;
+} columns[COL_MAX] = {
+  [COL_NUM]      = { "#",           0,    SCOLS_FL_RIGHT },
+  [COL_TYPE]     = { "Type",        0,    0 },
+  [COL_PRE]      = { "Pre #",       0,    SCOLS_FL_RIGHT },
+  [COL_DATE]     = { "Date",        0,    0 },
+  [COL_USER]     = { "User",        0,    0 },
+  [COL_USED]     = { "Used Space",  0,    SCOLS_FL_RIGHT },
+  [COL_CLEANUP]  = { "Cleanup",     0,    0 },
+  [COL_DESC]     = { "Description", 0.3,  SCOLS_FL_TRUNC },
+  [COL_USERDATA] = { "Userdata",    0.2,  SCOLS_FL_TRUNC },
+};
+
+static int
 print_snapper_config(const struct snapshot_config *sc)
 {
+  _cleanup_(scols_unref_tablep) struct libscols_table *tb = NULL;
   size_t i;
   int r;
 
@@ -95,20 +134,27 @@ print_snapper_config(const struct snapshot_config *sc)
   if (sc->count == 0)
     {
       printf("  (no snapshots)\n");
-      return;
+      return 0;
     }
 
   if (sc->quota_enabled)
     printf("qgroup accounting: %s\n",
 	   sc->qgroup_inconsistent ? "inconsistent" : "consistent");
 
-  printf("  %7s  %-6s  %5s  %-19s  %-10s  %10s  %-8s  %-30s  %s\n",
-	 "#", "Type", "Pre #", "Date", "User", "Used Space", "Cleanup",
-	 "Description", "Userdata");
+  tb = scols_new_table();
+  if (!tb)
+    return -ENOMEM;
+
+  scols_table_enable_colors(tb, isatty(STDOUT_FILENO));
+
+  for (i = 0; i < COL_MAX; i++)
+    if (!scols_table_new_column(tb, columns[i].name, columns[i].whint, columns[i].flags))
+      return -ENOMEM;
 
   for (i = 0; i < sc->count; i++)
     {
       const struct snapshot_info *s = &sc->snapshots[i];
+      struct libscols_line *ln;
       char numbuf[32];
       char prebuf[16] = "";
       _cleanup_free_ char *size = NULL;
@@ -124,16 +170,31 @@ print_snapper_config(const struct snapshot_config *sc)
 	{
 	  r = pretty_size(s->exclusive, &size);
 	  if (r < 0)
-	    {
-	      warn("pretty_size() failed: %s", strerror(-r));
-	      exit(-r);
-	    }
+	    return r;
 	}
-      printf("  %7s  %-6s  %5s  %-19s  %-10s  %10s  %-8s  %-30s  %s\n",
-	     numbuf, strempty(s->type), prebuf, strempty(s->date),
-	     strempty(s->user), strempty(size), strempty(s->cleanup),
-	     strempty(s->description), strempty(s->userdata));
+
+      ln = scols_table_new_line(tb, NULL);
+      if (!ln)
+	return -ENOMEM;
+
+      // scols_line_set_data() copies the string
+      if ((r = scols_line_set_data(ln, COL_NUM, numbuf)) < 0 ||
+	  (r = scols_line_set_data(ln, COL_TYPE, s->type)) < 0 ||
+	  (r = scols_line_set_data(ln, COL_PRE, prebuf)) < 0 ||
+	  (r = scols_line_set_data(ln, COL_DATE, s->date)) < 0 ||
+	  (r = scols_line_set_data(ln, COL_USER, s->user)) < 0 ||
+	  (r = scols_line_set_data(ln, COL_USED, size)) < 0 ||
+	  (r = scols_line_set_data(ln, COL_CLEANUP, s->cleanup)) < 0 ||
+	  (r = scols_line_set_data(ln, COL_DESC, s->description)) < 0 ||
+	  (r = scols_line_set_data(ln, COL_USERDATA, s->userdata)) < 0)
+	return r;
     }
+
+  r = scols_print_table(tb);
+  if (r < 0)
+    return r;
+
+  return 0;
 }
 
 static int
@@ -151,7 +212,12 @@ process_config(const char *config_name, enum mode mode, bool run_rescan)
       return r;
     }
 
-   print_snapper_config(sc);
+   r = print_snapper_config(sc);
+   if (r < 0)
+     {
+       warn("Printing snapshots of '%s' failed: %s", config_name, strerror(-r));
+       return r;
+     }
 
    if (run_rescan && sc->quota_enabled && sc->qgroup_inconsistent)
      {

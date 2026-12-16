@@ -57,6 +57,7 @@ conf = configuration_data()
 
 libeconf = dependency('libeconf', version : '>=0.7.5')
 libsystemd = dependency('libsystemd', version : '>=260')
+libsmartcols = dependency('smartcols')
 libselinux = dependency('libselinux', required: get_option('selinux'))
 if libselinux.found()
   conf.set('WITH_SELINUX', 1)
@@ -118,7 +119,7 @@ executable('sndu',
            sources : ['src/sndu.c'],
            link_with : [libsndu],
            include_directories : inc,
-           dependencies : [libeconf, libxml2],
+           dependencies : [libeconf, libxml2, libsmartcols],
            install : true,
            install_dir : bindir)
 
