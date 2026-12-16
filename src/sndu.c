@@ -26,6 +26,8 @@
 
 #include "basics.h"
 #include "snapshot_data.h"
+#include "btrfs-misc.h"
+#include "btrfs-quota.h"
 
 #define SYSCONFIG_FILE          "/etc/sysconfig/snapper"
 
@@ -135,7 +137,7 @@ print_snapper_config(const struct snapshot_config *sc)
 }
 
 static int
-process_config(const char *config_name, enum mode mode)
+process_config(const char *config_name, enum mode mode, bool run_rescan)
 {
   _cleanup_free_ char *errmsg = NULL;
   _cleanup_(snapshot_config_freep) struct snapshot_config *sc = NULL;
@@ -151,11 +153,40 @@ process_config(const char *config_name, enum mode mode)
 
    print_snapper_config(sc);
 
+   if (run_rescan && sc->quota_enabled && sc->qgroup_inconsistent)
+     {
+       _cleanup_close_ int fd = -EBADF;
+
+       fd = open(sc->subvolume, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+       if (fd < 0)
+	 {
+	   r = -errno;
+	   warn("Cannot open '%s': %s", sc->subvolume, strerror(-r));
+	   return r;
+	 }
+
+       r = btrfs_sync(fd);
+       if (r < 0)
+	 {
+	   warn("btrfs sync of '%s' failed: %s", sc->subvolume, strerror(-r));
+	   return r;
+	 }
+
+       r = btrfs_quota_rescan(fd, /* wait= */false);
+       if (r < 0)
+	 {
+	   warn("btrfs quota rescan of '%s' failed: %s", sc->subvolume, strerror(-r));
+	   return r;
+	 }
+
+       printf("qgroup rescan started in background\n");
+     }
+
    return 0;
 }
 
 static int
-process_all_configs(enum mode mode)
+process_all_configs(enum mode mode, bool run_rescan)
 {
   _cleanup_(econf_freeFilep) econf_file *key_file = NULL;
   _cleanup_free_ char *sysconfig_file = NULL;
@@ -182,7 +213,7 @@ process_all_configs(enum mode mode)
 
   while (config != NULL)
     {
-      process_config(config, mode); // XXX return value
+      process_config(config, mode, run_rescan); // XXX return value
       config = strtok_r(NULL, " \t\n", &saveptr);
     }
 
@@ -222,6 +253,8 @@ help(void)
 	  "  -p, --qgroup-pure    Shortcut for --mode=qgroup_pure\n"
 	  "  -r, --qgroup-rescan  Shortcut for --mode=qgroup_rescan\n"
 	  "  -n, --none           Shortcut for --mode=none\n"
+	  "      --rescan         Start rescanning the qgroups in the background at the\n"
+	  "                       end if needed\n"
 	  "  -h, --help           Print this help and exit\n"
 	  "      --version        Print program version\n");
 }
@@ -258,11 +291,13 @@ main(int argc, char **argv)
     { "qgroup-pure",   no_argument,        NULL, 'p'    },
     { "qgroup-rescan", no_argument,        NULL, 'r'    },
     { "none",          no_argument,        NULL, 'n'    },
+    { "rescan",        no_argument,        NULL, '\254' },
     { "help",	       no_argument,        NULL, 'h'    },
     { "version",       no_argument,        NULL, '\255' },
     { NULL,            0,                  NULL, 0      },
   };
   int retval = 0;
+  bool run_rescan = false;
   int c;
   int r;
 
@@ -279,17 +314,20 @@ main(int argc, char **argv)
 	case 'd':
 	  mode = MODE_DU;
 	  break;
-	case 'q':
-	  mode = MODE_QGROUP_AUTO;
-	  break;
 	case 'p':
 	  mode = MODE_QGROUP_PURE;
+	  break;
+	case 'q':
+	  mode = MODE_QGROUP_AUTO;
 	  break;
 	case 'r':
 	  mode = MODE_QGROUP_RESCAN;
 	  break;
 	case 'n':
 	  mode = MODE_NONE;
+	  break;
+	case '\254':
+	  run_rescan = true;
 	  break;
 	case 'h':
 	  help();
@@ -307,7 +345,7 @@ main(int argc, char **argv)
   // No config specified on commandline
   if (optind == argc)
     {
-      r = process_all_configs(mode);
+      r = process_all_configs(mode, run_rescan);
       if (r < 0)
 	{
 	  warn("process_all_configs: %s", strerror(-r));
@@ -320,7 +358,7 @@ main(int argc, char **argv)
 
       for (i = optind; i < argc; i++)
 	{
-	  r = process_config(argv[i], mode);
+	  r = process_config(argv[i], mode, run_rescan);
 	  if (r < 0)
 	    retval = r;
 	}
