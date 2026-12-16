@@ -14,12 +14,18 @@
 #include "metrics-varlink.h"
 #include "btrfs-metrics.h"
 #include "network-metrics.h"
+#ifdef WITH_LIBRPM
 #include "packages-metrics.h"
+#endif
 #ifdef WITH_SELINUX
 #include "selinux-metrics.h"
 #endif
+#ifdef WITH_SNAPPER
 #include "snapper-metrics.h"
+#endif
+#ifdef WITH_UPOWER_GLIB
 #include "upower-metrics.h"
+#endif
 #include "varlink-io.systemd.Metrics.h"
 
 
@@ -182,9 +188,11 @@ vl_method_metrics_describe(sd_varlink *link, sd_json_variant *parameters,
   if (r < 0)
     return r;
 
+#ifdef WITH_LIBRPM
   r = packages_metrics_describe(link);
   if (r < 0)
     return r;
+#endif
 
 #ifdef WITH_SELINUX
   r = selinux_metrics_describe(link);
@@ -192,13 +200,17 @@ vl_method_metrics_describe(sd_varlink *link, sd_json_variant *parameters,
     return r;
 #endif
 
+#ifdef WITH_UPOWER_GLIB
   r = upower_metrics_describe(link);
   if (r < 0)
     return r;
+#endif
 
+#ifdef WITH_SNAPPER
   r = snapper_metrics_describe(link);
   if (r < 0)
     return r;
+#endif
 
   r = btrfs_metrics_describe(link);
   if (r < 0)
@@ -240,12 +252,14 @@ vl_method_metrics_list(sd_varlink *link, sd_json_variant *parameters,
 	return r;
     }
 
+#ifdef WITH_LIBRPM
   if (cfg->packages)
     {
       r = packages_metrics_list(link);
       if (r < 0)
 	return r;
     }
+#endif
 
 #ifdef WITH_SELINUX
   if (cfg->selinux)
@@ -256,19 +270,23 @@ vl_method_metrics_list(sd_varlink *link, sd_json_variant *parameters,
     }
 #endif
 
+#ifdef WITH_UPOWER_GLIB
   if (cfg->upower)
     {
       r = upower_metrics_list(link);
       if (r < 0)
 	return r;
     }
+#endif
 
+#ifdef WITH_SNAPPER
   if (cfg->snapper)
     {
       r = snapper_metrics_list(link, cfg->snapper_disk_usage);
       if (r < 0)
 	return r;
     }
+#endif
 
   if (cfg->btrfs)
     {

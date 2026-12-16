@@ -2,6 +2,8 @@
 
 #include "config.h"
 
+#ifdef WITH_SNAPPER
+
 #include <errno.h>
 #include <inttypes.h>
 #include <stdlib.h>
@@ -266,3 +268,5 @@ snapper_metrics_list(sd_varlink *link, enum mode disk_usage)
 
   return 0;
 }
+
+#endif

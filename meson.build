@@ -75,7 +75,7 @@ if upower_glib.found()
 endif
 libxml2 = dependency('libxml-2.0', required: get_option('snapper'))
 if libxml2.found()
-  conf.set('WITH_SNAPSHOTS', 1)
+  conf.set('WITH_SNAPPER', 1)
   conf.set('WITH_LIBXML', 1)
 endif
 

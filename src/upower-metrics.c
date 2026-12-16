@@ -2,6 +2,8 @@
 
 #include "config.h"
 
+#ifdef WITH_UPOWER_GLIB
+
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,7 +15,6 @@
 #include "metrics-varlink.h"
 #include "upower-metrics.h"
 
-#ifdef WITH_UPOWER_GLIB
 #include <upower.h>
 
 struct battery_info {
@@ -63,14 +64,11 @@ battery_state_to_str(guint state)
     }
 }
 
-#endif
-
 static int
 metrics_battery_count_generate(const MetricFamily _unused_(*mf),
 			       sd_varlink _unused_(*link),
 			       void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   size_t count;
 
@@ -78,10 +76,6 @@ metrics_battery_count_generate(const MetricFamily _unused_(*mf),
     ;
 
   return metric_build_send_unsigned(mf, link, NULL, count, NULL);
-#else
-  return 0;
-#endif
-
 }
 
 static int
@@ -89,7 +83,6 @@ metrics_battery_vendor_generate(const MetricFamily _unused_(*mf),
 				sd_varlink _unused_(*link),
 				void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   int r;
 
@@ -101,7 +94,7 @@ metrics_battery_vendor_generate(const MetricFamily _unused_(*mf),
       if (r < 0)
 	return r;
     }
-#endif
+
   return 0;
 }
 
@@ -110,7 +103,6 @@ metrics_battery_model_generate(const MetricFamily _unused_(*mf),
 			       sd_varlink _unused_(*link),
 			       void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   int r;
 
@@ -122,7 +114,7 @@ metrics_battery_model_generate(const MetricFamily _unused_(*mf),
       if (r < 0)
 	return r;
     }
-#endif
+
   return 0;
  }
 
@@ -131,7 +123,6 @@ metrics_battery_status_generate(const MetricFamily _unused_(*mf),
 				sd_varlink _unused_(*link),
 				void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   int r;
 
@@ -142,7 +133,7 @@ metrics_battery_status_generate(const MetricFamily _unused_(*mf),
       if (r < 0)
 	return r;
     }
-#endif
+
   return 0;
 }
 
@@ -151,7 +142,6 @@ metrics_battery_charge_percentage_generate(const MetricFamily _unused_(*mf),
 					   sd_varlink _unused_(*link),
 					   void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   int r;
 
@@ -161,7 +151,7 @@ metrics_battery_charge_percentage_generate(const MetricFamily _unused_(*mf),
       if (r < 0)
 	return r;
     }
-#endif
+
   return 0;
 }
 
@@ -170,7 +160,6 @@ metrics_battery_energy_generate(const MetricFamily _unused_(*mf),
 				sd_varlink _unused_(*link),
 				void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   int r;
 
@@ -180,7 +169,7 @@ metrics_battery_energy_generate(const MetricFamily _unused_(*mf),
       if (r < 0)
 	return r;
     }
-#endif
+
   return 0;
 }
 
@@ -189,7 +178,6 @@ metrics_battery_energy_full_generate(const MetricFamily _unused_(*mf),
 				     sd_varlink _unused_(*link),
 				     void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   int r;
 
@@ -199,7 +187,7 @@ metrics_battery_energy_full_generate(const MetricFamily _unused_(*mf),
       if (r < 0)
 	return r;
     }
-#endif
+
   return 0;
 }
 
@@ -208,7 +196,6 @@ metrics_battery_energy_design_generate(const MetricFamily _unused_(*mf),
 				       sd_varlink _unused_(*link),
 				       void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   int r;
 
@@ -218,7 +205,6 @@ metrics_battery_energy_design_generate(const MetricFamily _unused_(*mf),
       if (r < 0)
 	return r;
     }
-#endif
   return 0;
 }
 
@@ -227,7 +213,6 @@ metrics_battery_health_percentage_generate(const MetricFamily _unused_(*mf),
 					   sd_varlink _unused_(*link),
 					   void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   int r;
 
@@ -241,7 +226,7 @@ metrics_battery_health_percentage_generate(const MetricFamily _unused_(*mf),
       if (r < 0)
 	return r;
     }
-#endif
+
   return 0;
 }
 
@@ -250,7 +235,6 @@ metrics_battery_charge_cycles_generate(const MetricFamily _unused_(*mf),
 				       sd_varlink _unused_(*link),
 				       void _unused_(*userdata))
 {
-#ifdef WITH_UPOWER_GLIB
   struct battery_info *bi = userdata;
   int r;
 
@@ -263,7 +247,7 @@ metrics_battery_charge_cycles_generate(const MetricFamily _unused_(*mf),
       if (r < 0)
 	return r;
     }
-#endif
+
   return 0;
 }
 
@@ -358,7 +342,6 @@ upower_metrics_describe(sd_varlink *link)
 int
 upower_metrics_list(sd_varlink _unused_(*link))
 {
-#ifdef WITH_UPOWER_GLIB
   _cleanup_(battery_info_freep) struct battery_info *batteries = NULL;
   g_autoptr(GError) error = NULL;
   g_autoptr(GPtrArray) devices = NULL;
@@ -442,6 +425,7 @@ upower_metrics_list(sd_varlink _unused_(*link))
 	  return r;
 	}
     }
-#endif
   return 0;
 }
+
+#endif

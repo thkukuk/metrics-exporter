@@ -2,24 +2,23 @@
 
 #include "config.h"
 
+#ifdef WITH_LIBRPM
+
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <systemd/sd-json.h>
 #include <systemd/sd-varlink.h>
-#ifdef WITH_LIBRPM
 #include <rpm/rpmlib.h>
 #include <rpm/rpmlog.h>
 #include <rpm/rpmts.h>
 #include <rpm/rpmdb.h>
-#endif
 
 #include "basics.h"
 #include "log_msg.h"
 #include "metrics-varlink.h"
 #include "packages-metrics.h"
 
-#ifdef WITH_LIBRPM
 static int
 rpm_logger(rpmlogRec rec, rpmlogCallbackData _unused_(data))
 {
@@ -37,13 +36,11 @@ rpm_logger(rpmlogRec rec, rpmlogCallbackData _unused_(data))
 
   return 0;
 }
-#endif
 
 static int
 metrics_packages_list_generate(const MetricFamily _unused_(*mf), sd_varlink _unused_(*link),
                                void _unused_(*userdata))
 {
-#ifdef WITH_LIBRPM
   Header h;
   rpmts ts;
   rpmdbMatchIterator iter;
@@ -94,9 +91,6 @@ metrics_packages_list_generate(const MetricFamily _unused_(*mf), sd_varlink _unu
   rpmtsFree(ts);
 
   return r;
-#else
-  return 0;
-#endif
 }
 
 static const MetricFamily packages_metric_family_table[] = {
@@ -150,3 +144,5 @@ packages_metrics_list(sd_varlink *link)
 
   return 0;
 }
+
+#endif
