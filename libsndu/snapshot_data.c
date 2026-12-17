@@ -331,33 +331,39 @@ snapshot_config(const char *config_name, enum mode mode,
   if (mode == MODE_AUTO)
     mode = sc->quota_enabled ? MODE_QGROUP_AUTO : MODE_DU;
 
-  if (mode == MODE_QGROUP_PURE || mode == MODE_QGROUP_RESCAN ||
-      mode == MODE_QGROUP_AUTO)
+  /* A rescan is only possible if quota is enabled, else the
+     kernel returns ENOTCONN. Without quota, the qgroup modes
+     report 0 for all snapshots. */
+  if (sc->quota_enabled &&
+      (mode == MODE_QGROUP_RESCAN ||
+       (sc->qgroup_inconsistent && mode == MODE_QGROUP_AUTO)))
     {
-      if (mode == MODE_QGROUP_RESCAN ||
-	  (sc->qgroup_inconsistent && mode == MODE_QGROUP_AUTO))
+      r = btrfs_sync(snapshots_dir_fd);
+      if (r < 0)
 	{
-	  r = btrfs_sync(snapshots_dir_fd);
-	  if (r < 0)
-	    {
-	      // XXX warn("btrfs sync failed: %s", strerror(-r));
-	      return r;
-	    }
+	  if (asprintf(errmsg, "btrfs sync of '%s' failed: %s",
+		       snapshots_dir, strerror(-r)) < 0)
+	    return -ENOMEM;
+	  return r;
+	}
 
-	  r = btrfs_quota_rescan(snapshots_dir_fd, /* wait= */true);
-	  if (r < 0)
-	    {
-	      // XXX warn("btrfs quota rescan failed: %s", strerror(-r));
-	      return r;
-	    }
+      r = btrfs_quota_rescan(snapshots_dir_fd, /* wait= */true);
+      if (r < 0)
+	{
+	  if (asprintf(errmsg, "btrfs quota rescan of '%s' failed: %s",
+		       snapshots_dir, strerror(-r)) < 0)
+	    return -ENOMEM;
+	  return r;
+	}
 
-	  // re-read inconsistent flag again
-	  r = qgroup_is_inconsistent(snapshots_dir_fd, &(sc->qgroup_inconsistent));
-	  if (r < 0)
-	    {
-	      // XXX warn("qgroup accounting: %s\n", strerror(-r));
-	      return r;
-	    }
+      // re-read inconsistent flag again
+      r = qgroup_is_inconsistent(snapshots_dir_fd, &(sc->qgroup_inconsistent));
+      if (r < 0)
+	{
+	  if (asprintf(errmsg, "Query qgroup inconsistent flag failed: %s",
+		       strerror(-r)) < 0)
+	    return -ENOMEM;
+	  return r;
 	}
     }
 
